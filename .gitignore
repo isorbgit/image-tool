@@ -1,0 +1,10 @@
+# 백업본은 공개 저장소에 올리지 않는다.
+*_backup_*.html
+
+# 로컬 도구 설정
+/.claude/
+
+# OS 잡파일
+Thumbs.db
+desktop.ini
+.DS_Store

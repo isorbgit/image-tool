@@ -1,0 +1,2700 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Nano Banana 이미지 가공 도구</title>
+<style>
+  :root {
+    --bg: #1a1a1d;
+    --bg-2: #232328;
+    --bg-3: #2c2c32;
+    --border: #3a3a42;
+    --text: #e8e8ea;
+    --text-dim: #9a9aa3;
+    --accent: #facc15;
+    --accent-2: #f59e0b;
+    --danger: #ef4444;
+    --success: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: 'Segoe UI', 'Malgun Gothic', system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    height: 100vh; overflow: hidden;
+  }
+  body { display: flex; flex-direction: column; }
+
+  header {
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  header h1 {
+    margin: 0; font-size: 16px; color: var(--accent);
+    white-space: nowrap;
+  }
+  .model-label {
+    font-size: 12px; color: var(--text-dim);
+    padding: 4px 10px; background: var(--bg-3); border-radius: 4px;
+  }
+  .apikey-area {
+    display: flex; align-items: center; gap: 6px;
+    margin-left: auto;
+  }
+  .apikey-area input {
+    width: 240px; padding: 5px 8px;
+    background: var(--bg-3); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    font-family: monospace; font-size: 12px;
+  }
+  button {
+    background: var(--bg-3); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 5px 10px; cursor: pointer; font-size: 12px;
+    font-family: inherit;
+  }
+  button:hover:not(:disabled) { background: var(--border); }
+  button.primary {
+    background: var(--accent); color: #1a1a1d; font-weight: 700;
+    border-color: var(--accent);
+  }
+  button.primary:hover:not(:disabled) { background: var(--accent-2); }
+  button.danger {
+    background: transparent; color: var(--danger); border-color: var(--danger);
+  }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  main {
+    flex: 1; display: flex; overflow: hidden;
+  }
+  .work-area, .results-stack { overflow-y: auto; padding: 16px; }
+  .work-area {
+    flex: 1.6;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .results-stack {
+    flex: 1;
+    background: var(--bg-2);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  @media (max-width: 1100px) {
+    main { flex-direction: column; }
+    .work-area { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+
+  .section-title {
+    font-size: 11px; color: var(--text-dim); text-transform: uppercase;
+    letter-spacing: 0.08em; margin-bottom: 6px;
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: 6px;
+    padding: 30px; text-align: center; color: var(--text-dim);
+    cursor: pointer; transition: 0.15s;
+  }
+  .upload-zone:hover, .upload-zone.dragging {
+    border-color: var(--accent); background: rgba(250, 204, 21, 0.05);
+    color: var(--text);
+  }
+
+  /* Image preview with mask overlay */
+  .image-stage {
+    position: relative; display: inline-block;
+    max-width: 100%;
+    border: 1px solid var(--border); border-radius: 4px;
+    overflow: hidden;
+    background: #0a0a0a;
+    line-height: 0;
+  }
+  .image-stage img {
+    display: block; max-width: 100%; max-height: 55vh; height: auto;
+  }
+  .image-stage canvas {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: none;
+    pointer-events: none;
+  }
+  .image-stage.masking canvas {
+    display: block;
+    pointer-events: auto;
+    cursor: crosshair;
+    touch-action: none;   /* 아이패드: 칠할 때 페이지가 스크롤되지 않게 */
+  }
+
+  /* Task tabs */
+  .task-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .task-tab {
+    padding: 8px 12px;
+    background: var(--bg-3); color: var(--text-dim);
+    border: 1px solid var(--border); border-radius: 4px;
+    cursor: pointer; font-size: 13px; user-select: none;
+  }
+  .task-tab:hover { color: var(--text); }
+  .task-tab.active {
+    background: var(--accent); color: #1a1a1d; font-weight: 700;
+    border-color: var(--accent);
+  }
+
+  /* Option panels */
+  .option-panel {
+    background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .option-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .option-row label { font-size: 13px; color: var(--text-dim); }
+  .option-panel select,
+  .option-panel textarea,
+  .option-panel input[type="text"] {
+    background: var(--bg-3); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 6px 8px; font-family: inherit; font-size: 13px;
+  }
+  .option-panel textarea {
+    width: 100%; min-height: 60px; resize: vertical;
+  }
+  .hint {
+    font-size: 11px; color: var(--text-dim);
+  }
+
+  /* Mode toggle (text vs mask) */
+  .mode-toggle { display: inline-flex; gap: 0; border-radius: 4px; overflow: hidden; }
+  .mode-toggle button {
+    border-radius: 0; border-right-width: 0;
+  }
+  .mode-toggle button:last-child { border-right-width: 1px; }
+  .mode-toggle button.active {
+    background: var(--accent); color: #1a1a1d; font-weight: 700; border-color: var(--accent);
+  }
+
+  .mode-switch button { padding: 8px 16px; font-size: 13px; }
+
+  .ref-thumb {
+    display: block; max-width: 100%; max-height: 160px;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: #0a0a0a;
+  }
+
+  /* Extra reference images (형태 변형) */
+  .extra-img-list { display: flex; gap: 8px; flex-wrap: wrap; }
+  .extra-img-item { position: relative; }
+  .extra-img-item img {
+    display: block; width: 72px; height: 72px; object-fit: cover;
+    border: 1px solid var(--border); border-radius: 4px; background: #0a0a0a;
+  }
+  .extra-img-item .remove-x {
+    position: absolute; top: -6px; right: -6px;
+    width: 18px; height: 18px; padding: 0; line-height: 16px;
+    text-align: center; border-radius: 50%; font-size: 12px;
+    background: var(--danger); color: #fff; border: none;
+  }
+  .extra-img-item .remove-x:hover { background: var(--danger); opacity: 0.85; }
+
+  /* Upscale batch queue (업스케일링 일괄 처리) */
+  .queue-item .q-badge {
+    position: absolute; left: 1px; right: 1px; bottom: 1px;
+    font-size: 10px; line-height: 14px; text-align: center;
+    background: rgba(0, 0, 0, 0.72); color: var(--text-dim);
+    border-radius: 0 0 3px 3px;
+  }
+  .queue-item.running img { border-color: var(--accent); }
+  .queue-item.running .q-badge { color: var(--accent); }
+  .queue-item.error img { border-color: var(--danger); }
+  .queue-item.error .q-badge { color: var(--danger); }
+
+  .mask-controls {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .mask-controls input[type="range"] { width: 130px; }
+
+  /* Run bar */
+  .run-bar {
+    display: flex; align-items: center; gap: 12px;
+    padding-top: 4px;
+  }
+  .run-bar button.primary { padding: 10px 22px; font-size: 14px; }
+  .status { font-size: 12px; color: var(--text-dim); }
+  .status.error { color: var(--danger); }
+  .status.success { color: var(--success); }
+
+  /* Result cards */
+  .result-card {
+    background: var(--bg-3); border: 1px solid var(--border); border-radius: 6px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .result-card img {
+    display: block; width: 100%; max-height: 260px; object-fit: contain;
+    background: #0a0a0a; cursor: zoom-in;
+  }
+  .result-card .meta {
+    padding: 7px 10px; font-size: 11px; color: var(--text-dim);
+    border-top: 1px solid var(--border);
+  }
+  .result-card .meta .label {
+    color: var(--accent); font-weight: 700;
+  }
+  .result-card .actions {
+    padding: 8px 10px;
+    display: flex; gap: 6px; flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+  }
+  .result-card .actions button { font-size: 11px; }
+
+  .empty-state {
+    color: var(--text-dim); font-size: 13px;
+    text-align: center; padding: 40px 12px;
+    border: 1px dashed var(--border); border-radius: 6px;
+  }
+
+  /* Spinner */
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid var(--text-dim); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+    vertical-align: -2px; margin-right: 4px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .saved-dot {
+    display: inline-block; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--success);
+    vertical-align: middle; margin-right: 4px;
+  }
+
+
+  /* 프롬프트 이력 */
+  .history-box {
+    margin-top: 8px; background: var(--bg-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-size: 12px;
+  }
+  .history-box > summary { cursor: pointer; color: var(--accent); }
+  .hist-list { margin: 6px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+  .hist-head { color: var(--text-dim); }
+  .hist-head .label { color: var(--accent); font-weight: 700; }
+  .hist-user { color: var(--text); white-space: pre-wrap; word-break: break-word; margin-top: 2px; }
+  .hist-list button { font-size: 10px; padding: 1px 6px; margin-left: 4px; }
+  .hist-list details { margin-top: 2px; }
+  .hist-list details summary { cursor: pointer; }
+  .hist-prompt {
+    white-space: pre-wrap; word-break: break-word; font-size: 11px; color: var(--text-dim);
+    background: var(--bg); padding: 6px; border-radius: 4px; max-height: 240px; overflow: auto; margin: 4px 0;
+  }
+  .result-card .card-history { padding: 4px 10px 8px; border-top: 1px solid var(--border); font-size: 11px; }
+
+  /* 게임 그래픽 작업 (2026-12-11 개편) */
+  .option-panel input[type="number"] {
+    width: 80px; background: var(--bg-3); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 5px 6px; font-family: inherit; font-size: 13px;
+  }
+  .res-wrap { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .res-canvas {
+    max-width: min(100%, 560px); border: 1px solid var(--border); border-radius: 4px;
+    cursor: crosshair; image-rendering: pixelated; touch-action: none;
+  }
+  .res-side { display: flex; flex-direction: column; gap: 6px; min-width: 160px; }
+  .res-side .option-row label { width: 48px; }
+  .preset-list { display: flex; flex-wrap: wrap; gap: 4px; max-width: 230px; }
+  .preset-chip { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 8px; font-size: 11px; }
+  .preset-chip .x { color: var(--text-dim); padding: 0 4px; }
+  .preset-chip .x:hover { color: var(--danger); }
+  .sub-opts {
+    display: flex; flex-direction: column; gap: 8px;
+    padding-left: 10px; border-left: 2px solid var(--border);
+  }
+  .draw-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .draw-tools input[type="range"] { width: 110px; }
+  .draw-tools input[type="color"] {
+    width: 34px; height: 26px; padding: 0;
+    border: 1px solid var(--border); background: none; cursor: pointer;
+  }
+  .draw-canvas {
+    width: 100%; max-width: 512px; aspect-ratio: 1; background: #fff;
+    border: 1px solid var(--border); border-radius: 4px; cursor: crosshair; touch-action: none;
+  }
+  .pixel { image-rendering: pixelated; }
+  .checker, .result-card img.checker, .lightbox img.checker {
+    background-color: #2a2a2e;
+    background-image:
+      linear-gradient(45deg, #3a3a40 25%, transparent 25%, transparent 75%, #3a3a40 75%),
+      linear-gradient(45deg, #3a3a40 25%, transparent 25%, transparent 75%, #3a3a40 75%);
+    background-size: 16px 16px; background-position: 0 0, 8px 8px;
+  }
+
+  .hidden { display: none !important; }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000; cursor: zoom-out;
+  }
+  .lightbox img { max-width: 95vw; max-height: 95vh; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍌 Nano Banana 이미지 가공 도구</h1>
+  <span class="model-label">gemini-nano-banana-3 (나노 바나나 3)</span>
+  <div class="apikey-area">
+    <span id="key-status" class="status">API 키 미설정</span>
+    <input type="password" id="apikey-input" placeholder="Gemini API 키" autocomplete="off">
+    <button id="save-key-btn">저장</button>
+    <button id="delete-key-btn" class="danger">삭제</button>
+  </div>
+</header>
+
+<main>
+  <section class="work-area">
+    <!-- Upload zone -->
+    <div id="upload-zone" class="upload-zone">
+      <div><strong>이미지를 끌어다 놓거나 클릭해서 선택</strong></div>
+      <div class="hint" style="margin-top:6px;">PNG / JPG / WebP</div>
+      <div class="hint">업스케일링 탭에서 여러 장을 올리면 일괄 처리 목록에 추가됩니다</div>
+      <div class="hint">게임 그래픽 작업에서는 첫 장이 대상 이미지(첨부 1), 나머지는 첨부로 들어갑니다 · 대상 이미지 없이도 실행 가능</div>
+      <input type="file" id="file-input" accept="image/*" multiple hidden>
+    </div>
+
+    <!-- Image preview + mask canvas -->
+    <div id="image-area" class="hidden">
+      <div class="section-title">대상 이미지</div>
+      <div class="image-stage" id="image-stage">
+        <img id="preview-img" alt="대상 이미지">
+        <canvas id="mask-canvas"></canvas>
+      </div>
+      <div style="margin-top: 8px; display:flex; gap:6px;">
+        <button id="change-image-btn">다른 이미지 선택</button>
+        <span class="hint" id="image-info"></span>
+      </div>
+      <details id="history-box" class="history-box hidden">
+        <summary id="history-summary"></summary>
+        <div id="history-list"></div>
+      </details>
+    </div>
+
+    <!-- Mode switch -->
+    <div>
+      <div class="section-title">작업 영역</div>
+      <div class="mode-toggle mode-switch" id="mode-switch">
+        <button data-mode="general" class="active">일반 작업</button>
+        <button data-mode="game">게임 그래픽 작업</button>
+      </div>
+    </div>
+
+    <!-- Task selection (일반 작업 모드 전용 — 게임 그래픽 작업은 탭 없이 단일 화면) -->
+    <div id="task-select-area">
+      <div class="section-title">작업 선택</div>
+      <div class="task-tabs" id="task-tabs-general">
+        <div class="task-tab active" data-task="upscale">업스케일링</div>
+        <div class="task-tab" data-task="restore">캡처 복원</div>
+        <div class="task-tab" data-task="reshape">형태 변형</div>
+        <div class="task-tab" data-task="restyle">스타일 변경</div>
+        <div class="task-tab" data-task="erase">요소 삭제</div>
+      </div>
+    </div>
+
+    <!-- Option panels -->
+    <div id="options-container">
+      <!-- upscale -->
+      <div class="option-panel" data-panel="upscale">
+        <div class="option-row">
+          <label>방식:</label>
+          <select id="upscale-method">
+            <option value="native">전용 업스케일 (나노 바나나 3, 권장)</option>
+            <option value="prompt">프롬프트 방식 (이전)</option>
+          </select>
+        </div>
+        <div class="option-row">
+          <label>타겟 해상도:</label>
+          <select id="upscale-target">
+            <option value="2K">FHD 이상 (2K)</option>
+            <option value="4K">4K</option>
+            <option value="8K">8K</option>
+          </select>
+          <span class="hint" id="upscale-hint"></span>
+        </div>
+        <div class="section-title" style="margin:0;">일괄 처리 목록 (선택)</div>
+        <div class="hint">목록에 이미지가 있으면 실행 시 위 대상 이미지 대신 목록의 이미지를 순서대로 업스케일합니다. 성공한 항목은 목록에서 빠지고 결과 이력에 쌓이며, 실패한 항목은 남아 있어 다시 실행할 수 있습니다.</div>
+        <div id="upscale-queue-list" class="extra-img-list"></div>
+        <div id="upscale-queue-add-zone" class="upload-zone" style="padding:12px;">
+          <strong>이미지 추가 (+, 여러 장 선택 가능)</strong>
+          <input type="file" id="upscale-queue-input" accept="image/*" multiple hidden>
+        </div>
+        <div class="option-row">
+          <button id="upscale-queue-add-current">현재 대상 이미지 추가</button>
+          <button id="upscale-queue-clear" class="danger">목록 비우기</button>
+          <span class="hint" id="upscale-queue-info"></span>
+        </div>
+      </div>
+      <!-- restore -->
+      <div class="option-panel hidden" data-panel="restore">
+        <div class="option-row">
+          <label>저조도 보정:</label>
+          <select id="restore-lowlight">
+            <option value="none">없음</option>
+            <option value="weak">약</option>
+            <option value="strong">강</option>
+          </select>
+        </div>
+        <div class="option-row">
+          <label>해상도 키우기:</label>
+          <select id="restore-target">
+            <option value="none">안 함 (원본 크기)</option>
+            <option value="2K">FHD 이상 (2K)</option>
+            <option value="4K">4K</option>
+          </select>
+          <span class="hint">※ 원본 비율은 가장 가까운 지원 비율로 유지됨</span>
+        </div>
+      </div>
+      <!-- reshape -->
+      <div class="option-panel hidden" data-panel="reshape">
+        <div class="section-title" style="margin:0;">변형 지시 (자유 프롬프트)</div>
+        <textarea id="reshape-prompt" placeholder="예: 이 단검을 장검 비율로 바꿔줘 (디자인·재질은 유지하고 형태/비례만)"></textarea>
+        <div class="section-title" style="margin:0;">참고 이미지 (선택, 최대 3개)</div>
+        <div class="hint">대상 이미지의 형태/비례를 어떻게 바꿀지 참고할 이미지를 첨부합니다. 색·재질·디자인은 참고되지 않고 대상 이미지 것이 유지됩니다.</div>
+        <div id="reshape-extra-list" class="extra-img-list"></div>
+        <div id="reshape-extra-add-zone" class="upload-zone" style="padding:12px;">
+          <strong>참고 이미지 추가 (+)</strong>
+          <input type="file" id="reshape-extra-input" accept="image/*" multiple hidden>
+        </div>
+      </div>
+      <!-- restyle -->
+      <div class="option-panel hidden" data-panel="restyle">
+        <div class="section-title" style="margin:0;">목표 스타일 (자유 프롬프트)</div>
+        <textarea id="restyle-prompt" placeholder="예: 캐주얼한 일러스트 풍으로 (구도·피사체는 유지)"></textarea>
+      </div>
+      <!-- erase -->
+      <div class="option-panel hidden" data-panel="erase">
+        <div class="option-row">
+          <label>지정 방식:</label>
+          <div class="mode-toggle" id="erase-mode">
+            <button data-mode="text" class="active">텍스트로 지정</button>
+            <button data-mode="mask">마스킹</button>
+          </div>
+        </div>
+        <div id="erase-text-area">
+          <div class="section-title" style="margin:0 0 4px;">제거할 요소</div>
+          <textarea id="erase-prompt" placeholder="예: 왼쪽 사람 지워줘"></textarea>
+        </div>
+        <div id="erase-mask-area" class="hidden">
+          <div class="hint">위 대상 이미지에 빨갛게 칠한 영역이 제거 대상으로 모델에 전달됩니다.</div>
+          <div class="mask-controls">
+            <label>브러시 굵기:</label>
+            <input type="range" id="brush-size" min="5" max="100" value="30">
+            <span id="brush-size-label" class="hint">30px</span>
+            <button id="clear-mask-btn">마스크 지우기</button>
+          </div>
+        </div>
+      </div>
+      <!-- game: 게임 그래픽 작업 (2026-12-11 개편 — 항목 기반 자동 프롬프트) -->
+      <div class="option-panel hidden" data-panel="game">
+        <div class="hint">항목을 고르면 프롬프트가 자동으로 짜입니다. 위 "대상 이미지"는 첫 번째 첨부로 함께 전송되며, 게임 결과를 "이 결과로 다음 작업"으로 넘겨받은 경우에는 <b>수정 대상</b>이 됩니다(자유 프롬프트에 고칠 부분만 쓰면 됨).</div>
+
+        <div class="section-title" style="margin:0;">1. 그래픽 시스템</div>
+        <div class="option-row">
+          <select id="game-system"></select>
+          <span class="hint" id="game-system-info"></span>
+        </div>
+
+        <div class="section-title" style="margin:0;">2. 목표 해상도 <span style="text-transform:none;">(기종 화면 위를 드래그해 크기 지정)</span></div>
+        <div class="res-wrap">
+          <canvas id="game-res-canvas" class="res-canvas"></canvas>
+          <div class="res-side">
+            <div class="option-row"><label>width</label><input type="number" id="game-w" min="1"></div>
+            <div class="option-row"><label>height</label><input type="number" id="game-h" min="1"></div>
+            <div class="hint" id="game-res-info"></div>
+            <div class="section-title" style="margin:6px 0 0;">최근 크기</div>
+            <div id="game-presets" class="preset-list"></div>
+          </div>
+        </div>
+
+        <div class="section-title" style="margin:0;">3. 배경 · 팔레트</div>
+        <div class="option-row">
+          <label><input type="checkbox" id="game-transparent"> 배경 투명 (대상 외 영역을 투명 PNG로)</label>
+        </div>
+        <div class="option-row">
+          <label><input type="checkbox" id="game-palette"> 팔레트 제한 (결과 색을 기종이 낼 수 있는 색으로 강제)</label>
+        </div>
+
+        <div class="section-title" style="margin:0;">4~5. 출력 형식</div>
+        <div class="option-row">
+          <div class="mode-toggle" id="game-layout">
+            <button data-layout="single" class="active">단일</button>
+            <button data-layout="anim">애니메이션 시트</button>
+            <button data-layout="variants">여러 디자인 한 장에</button>
+          </div>
+        </div>
+        <div id="game-anim-opts" class="sub-opts hidden">
+          <div class="option-row">
+            <label>동작:</label>
+            <input type="text" id="game-motion" placeholder="예: 걷기 / 검 휘두르기 / 피격" style="flex:1;">
+          </div>
+          <div class="option-row">
+            <label>방향:</label>
+            <div class="mode-toggle" id="game-dir">
+              <button data-dir="up">상 (뒷모습)</button>
+              <button data-dir="down" class="active">하 (정면)</button>
+              <button data-dir="left">좌</button>
+              <button data-dir="right">우</button>
+            </div>
+          </div>
+          <div class="option-row">
+            <label>프레임 수:</label>
+            <div class="mode-toggle" id="game-frames">
+              <button data-n="4">4</button>
+              <button data-n="6">6</button>
+              <button data-n="8" class="active">8</button>
+              <button data-n="12">12</button>
+            </div>
+          </div>
+        </div>
+        <div id="game-variants-opts" class="sub-opts hidden">
+          <div class="option-row">
+            <label>디자인 개수:</label>
+            <div class="mode-toggle" id="game-variants">
+              <button data-n="2">2</button>
+              <button data-n="3">3</button>
+              <button data-n="4" class="active">4</button>
+              <button data-n="6">6</button>
+              <button data-n="8">8</button>
+              <button data-n="9">9</button>
+            </div>
+          </div>
+        </div>
+        <div class="hint" id="game-layout-info"></div>
+
+        <div class="section-title" style="margin:0;">자유 프롬프트 <span style="text-transform:none;">(위 항목과 충돌하면 항목이 우선)</span></div>
+        <textarea id="game-prompt" placeholder="예: 붉은 망토를 두른 중세 병사, 창을 들고 있음&#10;(수정 대상이 있을 때) 투구 색만 빨강으로"></textarea>
+
+        <div class="section-title" style="margin:0;">첨부 파일 <span id="game-attach-count" style="text-transform:none;"></span></div>
+        <div id="game-attach-list" class="extra-img-list"></div>
+        <div id="game-attach-add-zone" class="upload-zone" style="padding:12px;">
+          <strong>첨부 이미지 추가 (+, 여러 장 선택 가능)</strong>
+          <input type="file" id="game-attach-input" accept="image/*" multiple hidden>
+        </div>
+
+        <div class="section-title" style="margin:0;">드로잉</div>
+        <div class="draw-tools">
+          <div class="mode-toggle" id="draw-tool">
+            <button data-tool="pen" class="active" title="단축키 B">선 긋기 (B)</button>
+            <button data-tool="eraser" title="단축키 E">지우개 (E)</button>
+            <button data-tool="fill" title="단축키 G">채우기 (G)</button>
+          </div>
+          <label class="hint">굵기</label>
+          <input type="range" id="draw-size" min="1" max="40" value="4">
+          <span id="draw-size-label" class="hint">4px</span>
+          <label class="hint">채우기 색</label>
+          <input type="color" id="draw-fill-color" value="#e0b040">
+          <button id="draw-undo" title="Ctrl+Z">실행 취소</button>
+          <button id="draw-redo" title="Ctrl+Y 또는 Ctrl+Shift+Z">다시 실행</button>
+          <button id="draw-clear" class="danger">전체 지우기</button>
+        </div>
+        <canvas id="draw-canvas" class="draw-canvas" width="512" height="512"></canvas>
+        <div class="option-row">
+          <button id="draw-refine" title="나노 바나나로 거친 선을 깔끔한 선화로 정리 (실행 취소로 되돌릴 수 있음)">다듬기 (선 정리)</button>
+          <label><input type="checkbox" id="draw-use" checked> 드로잉을 함께 전송</label>
+          <span class="hint" id="draw-status"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Run bar -->
+    <div class="run-bar">
+      <button id="run-btn" class="primary">실행</button>
+      <button id="stop-btn" class="danger hidden" title="진행 중인 이미지까지만 처리하고 멈춥니다">중지</button>
+      <span id="run-status" class="status"></span>
+    </div>
+  </section>
+
+  <aside class="results-stack">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <div class="section-title" style="margin:0;">결과 이력 (최신 상단)</div>
+      <button id="batch-zip-btn" class="hidden" style="margin-left:auto;" title="가장 최근 일괄 처리로 만든 결과를 ZIP 하나로 저장">최근 일괄 결과 ZIP</button>
+    </div>
+    <div id="results-container">
+      <div class="empty-state">아직 결과 없음.<br>좌측에서 작업을 실행하세요.</div>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  // ====== State ======
+  const state = {
+    apiKey: localStorage.getItem('gemini_api_key') || '',
+    currentImage: null,   // { data: base64-no-prefix, mimeType, dataURL, width, height }
+    mode: 'general',      // 'general' | 'game'
+    currentTask: 'upscale',
+    taskByMode: { general: 'upscale', game: 'game' },
+    reshapeExtras: [],    // 형태 변형 참고 이미지 (최대 3) [{ data, mimeType, dataURL }]
+    upscaleQueue: [],     // 업스케일 일괄 처리 목록 [{ data, mimeType, dataURL, width, height, name, status, error }]
+    // 게임 그래픽 작업: rect = 목표 해상도 사각형(기종 화면 px 좌표), layout = single | anim | variants
+    game: { layout: 'single', dir: 'down', frames: 8, variants: 4, rect: { x: 0, y: 0, w: 32, h: 32 } },
+    gameAttach: [],       // 게임 그래픽 첨부 [{ data, mimeType, dataURL }]
+    drawDirty: false,     // 드로잉 캔버스에 뭔가 그렸는지
+    eraseMode: 'text',
+    brushSize: 30,
+    isMaskingDrawn: false,
+    results: [],          // {id, ts, label, dataURL, b64, mimeType, taskKey, srcName?, batchId?}
+    lastBatchId: null,    // 가장 최근 일괄 처리 묶음 ID (헤더 ZIP 버튼 대상)
+  };
+
+  const MODEL_ID = 'gemini-nano-banana-3';
+  const API_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_ID}:generateContent`;
+  // 나노 바나나 3 전용 업스케일(direct upsampling)은 generateContent가 아니라 Interactions 엔드포인트를 씀.
+  // 텍스트 프롬프트·aspectRatio를 넣으면 400. 비율은 입력 이미지 그대로 유지됨.
+  const INTERACTIONS_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+  // ※ 문서 예시의 'Api-Revision' 헤더는 넣지 않음: 브라우저(CORS) 사전 확인에서 서버가 이 헤더를 허용하지 않아
+  //   요청 자체가 막힘(Firefox "NetworkError when attempting to fetch resource"). 허용 헤더는 content-type, x-goog-api-key뿐(2026-12-11 확인).
+  // 8K 전용 업스케일은 2K급 이상 입력만 받으므로, 이보다 작으면 2K를 먼저 거침(장변 px 기준)
+  const NATIVE_8K_MIN_INPUT_LONG = 2048;
+
+  const TASK_LABELS = {
+    upscale: '업스케일',
+    restore: '복원',
+    reshape: '형태변형',
+    restyle: '스타일',
+    erase: '삭제',
+    game: '도트',
+  };
+
+  // 업스케일 타겟: imageSize는 Gemini imageConfig 값, min*는 로컬 보정 기준(장변/단변)
+  const UPSCALE_TARGETS = {
+    '2K': { promptText: 'at least 1920x1080 (Full HD) resolution or higher', minLong: 1920, minShort: 1080 },
+    '4K': { promptText: 'at least 3840x2160 (4K UHD) resolution', minLong: 3840, minShort: 2160 },
+    '8K': { promptText: 'at least 7680x4320 (8K UHD) resolution', minLong: 7680, minShort: 4320 },
+  };
+
+  // imageConfig.aspectRatio가 받는 비율 목록. 업스케일 시 원본 프레이밍을 지키려면
+  // 비율을 명시해야 함(미지정 시 모델 기본값으로 끌려가 크롭/레터박스가 생길 수 있음).
+  const SUPPORTED_AR = [
+    ['1:1', 1 / 1], ['2:3', 2 / 3], ['3:2', 3 / 2], ['3:4', 3 / 4], ['4:3', 4 / 3],
+    ['4:5', 4 / 5], ['5:4', 5 / 4], ['9:16', 9 / 16], ['16:9', 16 / 9], ['21:9', 21 / 9],
+  ];
+  // 해상도 타겟을 쓰는 작업(업스케일링 / 캡처 복원+해상도 키우기)의 선택값. 없으면 null.
+  function activeResTarget() {
+    if (state.currentTask === 'upscale') return els.upscaleTarget.value;
+    if (state.currentTask === 'restore') {
+      const v = els.restoreTarget.value;
+      return v === 'none' ? null : v;
+    }
+    return null;
+  }
+
+  function nearestAspectRatio(w, h, list = SUPPORTED_AR) {
+    if (!w || !h) return '1:1';
+    const r = w / h;
+    let best = '1:1', bestDiff = Infinity;
+    for (const [name, val] of list) {
+      const diff = Math.abs(Math.log(r / val));   // 로그 비교: 왜곡을 비례적으로 평가
+      if (diff < bestDiff) { bestDiff = diff; best = name; }
+    }
+    return best;
+  }
+
+  // ====== DOM refs ======
+  const $ = id => document.getElementById(id);
+  const els = {
+    keyStatus: $('key-status'),
+    apikeyInput: $('apikey-input'),
+    saveKeyBtn: $('save-key-btn'),
+    deleteKeyBtn: $('delete-key-btn'),
+
+    uploadZone: $('upload-zone'),
+    fileInput: $('file-input'),
+    imageArea: $('image-area'),
+    imageStage: $('image-stage'),
+    previewImg: $('preview-img'),
+    maskCanvas: $('mask-canvas'),
+    changeImageBtn: $('change-image-btn'),
+    imageInfo: $('image-info'),
+    historyBox: $('history-box'),
+    historySummary: $('history-summary'),
+    historyList: $('history-list'),
+
+    modeSwitch: $('mode-switch'),
+    taskTabsGeneral: $('task-tabs-general'),
+    taskSelectArea: $('task-select-area'),
+    runBtn: $('run-btn'),
+    stopBtn: $('stop-btn'),
+    runStatus: $('run-status'),
+    resultsContainer: $('results-container'),
+    batchZipBtn: $('batch-zip-btn'),
+
+    upscaleTarget: $('upscale-target'),
+    upscaleMethod: $('upscale-method'),
+    upscaleHint: $('upscale-hint'),
+    upscaleQueueList: $('upscale-queue-list'),
+    upscaleQueueAddZone: $('upscale-queue-add-zone'),
+    upscaleQueueInput: $('upscale-queue-input'),
+    upscaleQueueAddCurrent: $('upscale-queue-add-current'),
+    upscaleQueueClear: $('upscale-queue-clear'),
+    upscaleQueueInfo: $('upscale-queue-info'),
+    restoreLowlight: $('restore-lowlight'),
+    restoreTarget: $('restore-target'),
+    reshapePrompt: $('reshape-prompt'),
+    reshapeExtraList: $('reshape-extra-list'),
+    reshapeExtraAddZone: $('reshape-extra-add-zone'),
+    reshapeExtraInput: $('reshape-extra-input'),
+    restylePrompt: $('restyle-prompt'),
+    erasePrompt: $('erase-prompt'),
+
+
+    eraseMode: $('erase-mode'),
+    eraseTextArea: $('erase-text-area'),
+    eraseMaskArea: $('erase-mask-area'),
+    brushSize: $('brush-size'),
+    brushSizeLabel: $('brush-size-label'),
+    clearMaskBtn: $('clear-mask-btn'),
+  };
+
+  // ====== Upscale method (전용 업스케일 / 프롬프트 방식) ======
+  // 선택한 방식은 다음 방문에도 유지 (저장 실패해도 기본값 native로 동작)
+  const UPSCALE_METHOD_KEY = 'nb_upscale_method';
+  try {
+    const saved = localStorage.getItem(UPSCALE_METHOD_KEY);
+    if (saved === 'native' || saved === 'prompt') els.upscaleMethod.value = saved;
+  } catch {}
+  function renderUpscaleHint() {
+    const native = els.upscaleMethod.value === 'native';
+    let hint = native
+      ? '※ 원본 비율 그대로 유지, 구도·디테일 변형 없이 해상도만 확대'
+      : '※ 원본 비율은 가장 가까운 지원 비율로 유지됨';
+    if (els.upscaleTarget.value === '8K') {
+      hint += native ? ' · 8K는 2K 미만 입력이면 2K를 먼저 거침, 처리·전송이 오래 걸림' : ' · 8K는 처리·전송이 오래 걸림';
+    }
+    els.upscaleHint.textContent = hint;
+  }
+  els.upscaleMethod.addEventListener('change', () => {
+    try { localStorage.setItem(UPSCALE_METHOD_KEY, els.upscaleMethod.value); } catch {}
+    renderUpscaleHint();
+  });
+  els.upscaleTarget.addEventListener('change', renderUpscaleHint);
+  renderUpscaleHint();
+
+  // ====== API key handling ======
+  function renderKeyStatus() {
+    if (state.apiKey) {
+      els.keyStatus.innerHTML = '<span class="saved-dot"></span>저장됨';
+      els.keyStatus.className = 'status success';
+      els.apikeyInput.value = '••••••••••••';
+    } else {
+      els.keyStatus.textContent = 'API 키 미설정';
+      els.keyStatus.className = 'status';
+      els.apikeyInput.value = '';
+    }
+  }
+  els.saveKeyBtn.addEventListener('click', () => {
+    const v = els.apikeyInput.value.trim();
+    if (!v || v.startsWith('••')) return;
+    state.apiKey = v;
+    localStorage.setItem('gemini_api_key', v);
+    renderKeyStatus();
+  });
+  els.deleteKeyBtn.addEventListener('click', () => {
+    state.apiKey = '';
+    localStorage.removeItem('gemini_api_key');
+    renderKeyStatus();
+  });
+  els.apikeyInput.addEventListener('focus', () => {
+    if (els.apikeyInput.value.startsWith('••')) els.apikeyInput.value = '';
+  });
+  els.apikeyInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') els.saveKeyBtn.click();
+  });
+  renderKeyStatus();
+
+  // ====== File upload ======
+  function readImageFile(file, onReady) {
+    if (!file || !file.type.startsWith('image/')) {
+      setStatus('이미지 파일만 지원합니다.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+      const dataURL = e.target.result;
+      const [meta, b64] = dataURL.split(',');
+      const mimeMatch = /data:(.*?);/.exec(meta);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+      onReady({ data: b64, mimeType: mime, dataURL });
+    };
+    reader.readAsDataURL(file);
+  }
+  function handleFile(file) {
+    readImageFile(file, setCurrentImage);
+  }
+  // 업스케일링 탭에서 여러 장이 들어오면 일괄 처리 목록으로,
+  // 게임 그래픽 작업에서는 첫 장 = 대상 이미지, 나머지 = 첨부, 그 외에는 첫 장만 대상 이미지로
+  function handleFiles(fileList) {
+    const files = [...fileList];
+    if (files.length > 1 && state.currentTask === 'upscale') {
+      addFilesToUpscaleQueue(files);
+      return;
+    }
+    if (files[0]) handleFile(files[0]);
+    if (files.length > 1 && state.currentTask === 'game') addGameAttachFiles(files.slice(1));
+  }
+  function setCurrentImage(img) {
+    state.currentImage = img;
+    els.previewImg.onload = () => {
+      const w = els.previewImg.naturalWidth;
+      const h = els.previewImg.naturalHeight;
+      state.currentImage.width = w;
+      state.currentImage.height = h;
+      els.maskCanvas.width = w;
+      els.maskCanvas.height = h;
+      clearMask();
+      els.imageInfo.textContent = `${w} × ${h}` + (img.fromGame ? ' · 게임 결과 (게임 그래픽 작업의 수정 대상)' : '');
+    };
+    els.previewImg.src = img.dataURL;
+    els.uploadZone.classList.add('hidden');
+    els.imageArea.classList.remove('hidden');
+    renderGameAttach();
+    renderTargetHistory();
+  }
+  els.uploadZone.addEventListener('click', () => els.fileInput.click());
+  els.changeImageBtn.addEventListener('click', () => els.fileInput.click());
+  els.fileInput.addEventListener('change', e => {
+    handleFiles(e.target.files);
+    e.target.value = '';
+  });
+
+  // Drag-and-drop
+  ['dragenter', 'dragover'].forEach(ev => {
+    els.uploadZone.addEventListener(ev, e => {
+      e.preventDefault(); e.stopPropagation();
+      els.uploadZone.classList.add('dragging');
+    });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    els.uploadZone.addEventListener(ev, e => {
+      e.preventDefault(); e.stopPropagation();
+      els.uploadZone.classList.remove('dragging');
+    });
+  });
+  els.uploadZone.addEventListener('drop', e => {
+    handleFiles(e.dataTransfer.files);
+  });
+  // Global drop on work area (when image already loaded) — replace
+  document.body.addEventListener('dragover', e => {
+    if (e.target.closest('.work-area')) e.preventDefault();
+  });
+  document.body.addEventListener('drop', e => {
+    if (e.target.closest('.work-area') && e.dataTransfer.files[0]) {
+      e.preventDefault();
+      handleFiles(e.dataTransfer.files);
+    }
+  });
+
+
+  // ====== Reshape extra reference images (형태 변형, 최대 3) ======
+  const RESHAPE_MAX_EXTRA = 3;
+  function renderReshapeExtras() {
+    els.reshapeExtraList.innerHTML = '';
+    state.reshapeExtras.forEach((ex, i) => {
+      const item = document.createElement('div');
+      item.className = 'extra-img-item';
+      const img = document.createElement('img');
+      img.src = ex.dataURL;
+      img.alt = `참고 이미지 ${i + 1}`;
+      const rm = document.createElement('button');
+      rm.className = 'remove-x';
+      rm.title = '제거';
+      rm.textContent = '×';
+      rm.addEventListener('click', () => {
+        state.reshapeExtras.splice(i, 1);
+        renderReshapeExtras();
+      });
+      item.appendChild(img);
+      item.appendChild(rm);
+      els.reshapeExtraList.appendChild(item);
+    });
+    els.reshapeExtraAddZone.classList.toggle('hidden', state.reshapeExtras.length >= RESHAPE_MAX_EXTRA);
+  }
+  function addReshapeExtra(img) {
+    if (state.reshapeExtras.length >= RESHAPE_MAX_EXTRA) return;
+    state.reshapeExtras.push(img);
+    renderReshapeExtras();
+  }
+  els.reshapeExtraAddZone.addEventListener('click', () => els.reshapeExtraInput.click());
+  els.reshapeExtraInput.addEventListener('change', e => {
+    [...e.target.files].forEach(f => readImageFile(f, addReshapeExtra));
+    e.target.value = '';
+  });
+  // 드롭 시 body의 대상 이미지 교체 핸들러로 전파되지 않도록 분리
+  ['dragenter', 'dragover'].forEach(ev => els.reshapeExtraAddZone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    els.reshapeExtraAddZone.classList.add('dragging');
+  }));
+  ['dragleave', 'drop'].forEach(ev => els.reshapeExtraAddZone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    els.reshapeExtraAddZone.classList.remove('dragging');
+  }));
+  els.reshapeExtraAddZone.addEventListener('drop', e => {
+    [...e.dataTransfer.files].forEach(f => readImageFile(f, addReshapeExtra));
+  });
+
+  // ====== Upscale batch queue (업스케일링 일괄 처리) ======
+  const QUEUE_BADGE = { pending: '대기', running: '진행 중', error: '실패' };
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  // 다운로드 파일명에 쓰므로 확장자를 떼고 Windows 금지 문자를 치환
+  function baseName(fileName) {
+    return fileName.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_');
+  }
+  function renderUpscaleQueue() {
+    els.upscaleQueueList.innerHTML = '';
+    state.upscaleQueue.forEach(q => {
+      const item = document.createElement('div');
+      item.className = `extra-img-item queue-item ${q.status}`;
+      item.title = q.name + (q.error ? `\n실패: ${q.error}` : '');
+      const img = document.createElement('img');
+      img.src = q.dataURL;
+      img.alt = q.name;
+      const badge = document.createElement('div');
+      badge.className = 'q-badge';
+      badge.textContent = QUEUE_BADGE[q.status];
+      item.appendChild(img);
+      item.appendChild(badge);
+      if (q.status !== 'running') {
+        const rm = document.createElement('button');
+        rm.className = 'remove-x';
+        rm.title = '제거';
+        rm.textContent = '×';
+        rm.addEventListener('click', () => {
+          state.upscaleQueue = state.upscaleQueue.filter(x => x !== q);
+          renderUpscaleQueue();
+        });
+        item.appendChild(rm);
+      }
+      els.upscaleQueueList.appendChild(item);
+    });
+    const n = state.upscaleQueue.length;
+    els.upscaleQueueInfo.textContent = n ? `${n}장 대기` : '';
+    updateRunBtnLabel();
+  }
+  async function addToUpscaleQueue(img, name) {
+    const im = new Image();
+    await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = img.dataURL; });
+    state.upscaleQueue.push({
+      data: img.data, mimeType: img.mimeType, dataURL: img.dataURL,
+      width: im.naturalWidth, height: im.naturalHeight,
+      name, status: 'pending', error: '',
+      history: img.history || [],   // 결과를 넘겨받은 이미지면 프롬프트 이력 유지
+    });
+    renderUpscaleQueue();
+  }
+  // 선택 순서를 지키기 위해 한 장씩 순차로 읽음
+  async function addFilesToUpscaleQueue(files) {
+    for (const f of files) {
+      if (!f.type.startsWith('image/')) continue;
+      const img = await new Promise(res => readImageFile(f, res));
+      await addToUpscaleQueue(img, baseName(f.name));
+    }
+  }
+  els.upscaleQueueAddZone.addEventListener('click', () => els.upscaleQueueInput.click());
+  els.upscaleQueueInput.addEventListener('change', e => {
+    addFilesToUpscaleQueue([...e.target.files]);
+    e.target.value = '';
+  });
+  ['dragenter', 'dragover'].forEach(ev => els.upscaleQueueAddZone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    els.upscaleQueueAddZone.classList.add('dragging');
+  }));
+  ['dragleave', 'drop'].forEach(ev => els.upscaleQueueAddZone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    els.upscaleQueueAddZone.classList.remove('dragging');
+  }));
+  els.upscaleQueueAddZone.addEventListener('drop', e => {
+    addFilesToUpscaleQueue([...e.dataTransfer.files]);
+  });
+  els.upscaleQueueAddCurrent.addEventListener('click', () => {
+    if (!state.currentImage) { setStatus('대상 이미지가 없습니다.', 'error'); return; }
+    addToUpscaleQueue(state.currentImage, `대상${state.upscaleQueue.length + 1}`);
+  });
+  els.upscaleQueueClear.addEventListener('click', () => {
+    // 진행 중인 항목은 남겨 둠 (처리 후 결과 이력으로 이동)
+    state.upscaleQueue = state.upscaleQueue.filter(q => q.status === 'running');
+    renderUpscaleQueue();
+  });
+  function updateRunBtnLabel() {
+    const n = state.upscaleQueue.length;
+    els.runBtn.textContent = (state.currentTask === 'upscale' && n) ? `실행 (${n}장 일괄)` : '실행';
+  }
+
+  // ====== Task tabs & mode switch ======
+  function selectTask(task) {
+    state.currentTask = task;
+    state.taskByMode[state.mode] = task;
+    document.querySelectorAll('.option-panel').forEach(p => p.classList.add('hidden'));
+    document.querySelector(`.option-panel[data-panel="${task}"]`).classList.remove('hidden');
+    updateMaskCanvasState();
+    updateRunBtnLabel();
+  }
+  function bindTaskTabs(container) {
+    container.addEventListener('click', e => {
+      const tab = e.target.closest('.task-tab');
+      if (!tab) return;
+      [...container.children].forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      selectTask(tab.dataset.task);
+    });
+  }
+  bindTaskTabs(els.taskTabsGeneral);
+
+  // 게임 그래픽 작업은 탭 없이 단일 패널('game') — 모드 전환 시 작업 선택 영역을 숨김
+  els.modeSwitch.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.dataset.mode === state.mode) return;
+    [...els.modeSwitch.children].forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.mode = btn.dataset.mode;
+    const isGame = state.mode === 'game';
+    els.taskSelectArea.classList.toggle('hidden', isGame);
+    const task = state.taskByMode[state.mode];
+    if (!isGame) {
+      [...els.taskTabsGeneral.children].forEach(t => t.classList.toggle('active', t.dataset.task === task));
+    }
+    selectTask(task);
+    if (isGame) renderGameAttach();
+  });
+
+  // ====== 게임 그래픽 작업 (2026-12-11 개편: 단일 화면 · 항목 기반 자동 프롬프트) ======
+  // pal: fixed = 기종 고정 팔레트(가장 가까운 색으로 스냅), bits = 채널당 비트 수, max = 스프라이트당 최대 색 수(투명 제외)
+  const hexes = s => s.split(' ').map(h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]);
+  const GAME_SYSTEMS = [
+    { id: 'apple2', name: 'Apple II', file: 'AppleII', full: 'Apple II (Hi-Res graphics mode)', w: 280, h: 192,
+      color: 'only 6 colors: black, white, green, violet, orange, blue, with NTSC color fringing on edges',
+      look: 'very early home computer graphics, thin lines and sparse areas of color',
+      pal: { fixed: hexes('000000 FFFFFF 14F53C FF44FD FF6A3C 14CFFD') } },
+    { id: 'atari', name: 'Atari 2600', file: 'Atari2600', full: 'Atari 2600 (TIA chip)', w: 160, h: 192,
+      color: 'NTSC 128-color palette, but a sprite uses only 1-2 colors per scanline',
+      look: 'extremely blocky, wide horizontal pixels, minimal detail, simple iconic silhouettes',
+      pal: { bits: 3, max: 4 }, approx: true },
+    { id: 'pc88', name: 'PC-88', file: 'PC-88', full: 'NEC PC-8801', w: 640, h: 200,
+      color: '8-color digital RGB palette (black, blue, red, magenta, green, cyan, yellow, white); dithering patterns simulate extra shades',
+      look: '1980s Japanese PC game graphics, tall non-square pixels, heavy tile dithering',
+      pal: { fixed: hexes('000000 0000FF FF0000 FF00FF 00FF00 00FFFF FFFF00 FFFFFF') } },
+    { id: 'msx', name: 'MSX', file: 'MSX', full: 'MSX (MSX1, TMS9918 VDP)', w: 256, h: 192,
+      color: '15-color fixed palette; hardware sprites are 16x16 and single-color (layered for more colors); tiles allow 2 colors per 8-pixel line',
+      look: '1980s MSX game graphics, flat colors, strong outlines',
+      pal: { fixed: hexes('000000 21C842 5EDC78 5455ED 7D76FC D4524D 42EBF5 FC5554 FF7978 D4C154 E6CE80 21B03B C95BBA CCCCCC FFFFFF') } },
+    { id: 'nes', name: 'NES / 패미컴', file: 'NES', full: 'Nintendo Entertainment System / Famicom (Ricoh 2C02 PPU)', w: 256, h: 240,
+      color: '54-color fixed palette; each 8x8 sprite tile uses only 3 colors + transparent',
+      look: '8-bit Nintendo console sprite, chunky pixels, simple flat shading',
+      pal: { max: 4, fixed: hexes('000000 7C7C7C 0000FC 0000BC 4428BC 940084 A80020 A81000 881400 503000 007800 006800 005800 004058 BCBCBC 0078F8 0058F8 6844FC D800CC E40058 F83800 E45C10 AC7C00 00B800 00A800 00A844 008888 F8F8F8 3CBCFC 6888FC 9878F8 F878F8 F85898 F87858 FCA044 F8B800 B8F818 58D854 58F898 00E8D8 787878 FCFCFC A4E4FC B8B8F8 D8B8F8 F8B8F8 F8A4C0 F0D0B0 FCE0A8 F8D878 D8F878 B8F8B8 B8F8D8 00FCFC F8D8F8') } },
+    { id: 'pc98', name: 'PC-98', file: 'PC-98', full: 'NEC PC-9801', w: 640, h: 400,
+      color: '16 colors chosen from a 4096-color palette (4 bits per channel)',
+      look: 'late-80s/90s Japanese PC game art, detailed anime-style pixel art with fine dithering',
+      pal: { bits: 4, max: 16 } },
+    { id: 'pce', name: 'PC엔진', file: 'PCEngine', full: 'PC Engine / TurboGrafx-16 (HuC6270 VDC)', w: 256, h: 224,
+      color: '9-bit RGB (512 colors); each sprite uses a 16-color palette (15 + transparent)',
+      look: 'late-80s console sprite, vivid saturated colors',
+      pal: { bits: 3, max: 15 } },
+    { id: 'genesis', name: 'SEGA Genesis / 메가드라이브', file: 'Genesis', full: 'Sega Genesis / Mega Drive (VDP)', w: 320, h: 224,
+      color: '9-bit RGB (512 colors); each sprite uses 15 colors + transparent; high-contrast palette',
+      look: '16-bit Sega console sprite, crisp contrasty shading',
+      pal: { bits: 3, max: 15 } },
+    { id: 'gb', name: 'GameBoy', file: 'GameBoy', full: 'Nintendo Game Boy (DMG)', w: 160, h: 144,
+      color: 'only 4 shades of green (darkest, dark, light, lightest)',
+      look: 'monochrome handheld sprite, small and highly readable',
+      pal: { max: 4, fixed: hexes('0F380F 306230 8BAC0F 9BBC0F') } },
+    { id: 'snes', name: 'SNES / 슈퍼패미컴', file: 'SNES', full: 'Super Nintendo / Super Famicom (S-PPU)', w: 256, h: 224,
+      color: '15-bit RGB (32,768 colors); each sprite uses a 16-color palette (15 + transparent)',
+      look: '16-bit Nintendo console sprite, rich detailed pixel shading',
+      pal: { bits: 5, max: 15 } },
+    { id: 'neogeo', name: '네오지오', file: 'NeoGeo', full: 'SNK Neo Geo (MVS/AES)', w: 320, h: 224,
+      color: '65,536-color hardware palette; each sprite tile uses 15 colors + transparent',
+      look: 'large, highly detailed, smoothly shaded arcade fighting-game sprites',
+      pal: { bits: 5, max: 15 } },
+    { id: 'ps1', name: 'PlayStation', file: 'PS1', full: 'Sony PlayStation (2D sprite graphics)', w: 320, h: 240,
+      color: '15-bit color; 2D sprites use 4-bit or 8-bit palettes (16 or 256 colors)',
+      look: 'late-90s 2D sprite art; STRICTLY 2D pixel art, absolutely no 3D, low-poly or polygon look',
+      pal: { bits: 5, max: 255 } },
+    { id: 'win95', name: 'Win95', file: 'Win95', full: 'Windows 95 PC (VGA/SVGA 256-color mode)', w: 640, h: 480,
+      color: '256-color indexed palette',
+      look: 'mid-90s Windows PC game sprite',
+      pal: { bits: 8, max: 256 } },
+    { id: 'gba', name: 'GBA', file: 'GBA', full: 'Nintendo Game Boy Advance', w: 240, h: 160,
+      color: '15-bit RGB; 4bpp sprites use a 16-color palette (15 + transparent)',
+      look: 'bright, clean handheld sprite with saturated colors made for an unlit screen',
+      pal: { bits: 5, max: 15 } },
+  ];
+  // 나노 바나나 3에서 추가된 극단 비율(1:4, 4:1, 1:8, 8:1)까지 — 가로/세로로 긴 시트용
+  const GAME_AR = [...SUPPORTED_AR, ['1:4', 1 / 4], ['4:1', 4], ['1:8', 1 / 8], ['8:1', 8]];
+  const GAME_MAX_IMAGES = 14;   // 나노 바나나 3 참고 이미지 최대치 (대상 이미지·첨부·드로잉 합산)
+  const GAME_DIR = {
+    up: { face: 'facing UP — seen from behind (back view)', motion: 'directed away from the viewer, into the screen' },
+    down: { face: 'facing DOWN — facing the viewer (front view)', motion: 'directed toward the viewer, out of the screen' },
+    left: { face: 'facing LEFT — left side profile view', motion: 'directed to the LEFT side of the image' },
+    right: { face: 'facing RIGHT — right side profile view', motion: 'directed to the RIGHT side of the image' },
+  };
+  const GAME_SYSTEM_KEY = 'nb_game_system';
+  const GAME_PRESET_KEY = 'nb_game_size_presets';
+  const GAME_PRESET_MAX = 12;
+
+  const g = {
+    system: $('game-system'), systemInfo: $('game-system-info'),
+    resCanvas: $('game-res-canvas'), w: $('game-w'), h: $('game-h'), resInfo: $('game-res-info'), presets: $('game-presets'),
+    transparent: $('game-transparent'), palette: $('game-palette'),
+    layout: $('game-layout'), animOpts: $('game-anim-opts'), variantsOpts: $('game-variants-opts'), layoutInfo: $('game-layout-info'),
+    motion: $('game-motion'), dir: $('game-dir'), frames: $('game-frames'), variants: $('game-variants'),
+    prompt: $('game-prompt'),
+    attachCount: $('game-attach-count'), attachList: $('game-attach-list'), attachZone: $('game-attach-add-zone'), attachInput: $('game-attach-input'),
+    drawTool: $('draw-tool'), drawSize: $('draw-size'), drawSizeLabel: $('draw-size-label'), drawFill: $('draw-fill-color'),
+    drawUndo: $('draw-undo'), drawRedo: $('draw-redo'), drawClear: $('draw-clear'), drawCanvas: $('draw-canvas'),
+    drawRefine: $('draw-refine'), drawUse: $('draw-use'), drawStatus: $('draw-status'),
+  };
+
+  function gameSys() {
+    return GAME_SYSTEMS.find(s => s.id === g.system.value) || GAME_SYSTEMS[0];
+  }
+  function palSummary(s) {
+    const p = s.pal, parts = [];
+    if (p.fixed) parts.push(`고정 팔레트 ${p.fixed.length}색`);
+    if (p.bits) parts.push(`채널당 ${p.bits}비트`);
+    if (p.max) parts.push(`스프라이트당 최대 ${p.max}색`);
+    return parts.join(' · ') + (s.approx ? ' (근사)' : '');
+  }
+
+  // ---- 1. 그래픽 시스템 ----
+  GAME_SYSTEMS.forEach(s => {
+    const o = document.createElement('option');
+    o.value = s.id;
+    o.textContent = `${s.name} (${s.w}×${s.h})`;
+    g.system.appendChild(o);
+  });
+  try {
+    const saved = localStorage.getItem(GAME_SYSTEM_KEY);
+    if (GAME_SYSTEMS.some(s => s.id === saved)) g.system.value = saved;
+  } catch {}
+  g.system.addEventListener('change', () => {
+    try { localStorage.setItem(GAME_SYSTEM_KEY, g.system.value); } catch {}
+    const r = state.game.rect;
+    setGameRect(r.x, r.y, r.w, r.h);
+    renderGameSystemInfo();
+  });
+  function renderGameSystemInfo() {
+    const s = gameSys();
+    g.systemInfo.textContent = `${s.full} · 화면 ${s.w}×${s.h} · ${palSummary(s)}`;
+  }
+
+  // ---- 2. 목표 해상도 (드래그 사각형 + width/height + 최근 프리셋) ----
+  // 사각형 좌표는 기종 화면 px 기준. 크기는 화면 안으로 제한.
+  function setGameRect(x, y, w, h) {
+    const s = gameSys();
+    w = Math.max(1, Math.min(s.w, Math.round(w) || 1));
+    h = Math.max(1, Math.min(s.h, Math.round(h) || 1));
+    x = Math.max(0, Math.min(s.w - w, Math.round(x) || 0));
+    y = Math.max(0, Math.min(s.h - h, Math.round(y) || 0));
+    state.game.rect = { x, y, w, h };
+    if (document.activeElement !== g.w) g.w.value = w;
+    if (document.activeElement !== g.h) g.h.value = h;
+    g.w.max = s.w; g.h.max = s.h;
+    renderResCanvas();
+    renderGameLayoutInfo();
+  }
+  function setGameSizeCentered(w, h) {
+    const s = gameSys();
+    setGameRect((s.w - w) / 2, (s.h - h) / 2, w, h);
+  }
+  function renderResCanvas() {
+    const s = gameSys();
+    const k = Math.max(1, Math.floor(960 / s.w));   // 내부 확대 배율(격자·글자를 선명하게)
+    const cv = g.resCanvas;
+    if (cv.width !== s.w * k || cv.height !== s.h * k) { cv.width = s.w * k; cv.height = s.h * k; }
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#101014';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    // 8px 보조 격자 / 32px 주 격자 (기종 화면 px 기준)
+    for (const [step, color] of [[8, '#1b1b21'], [32, '#2a2a33']]) {
+      if (step * k < 4) continue;
+      ctx.fillStyle = color;
+      for (let x = step; x < s.w; x += step) ctx.fillRect(x * k, 0, 1, cv.height);
+      for (let y = step; y < s.h; y += step) ctx.fillRect(0, y * k, cv.width, 1);
+    }
+    const r = state.game.rect;
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.fillRect(r.x * k, r.y * k, r.w * k, r.h * k);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = Math.max(1, Math.round(k / 2));
+    ctx.strokeRect(r.x * k + 0.5, r.y * k + 0.5, r.w * k - 1, r.h * k - 1);
+    const label = `${r.w}×${r.h}`;
+    const fs = Math.max(11, Math.round(cv.width / 40));
+    ctx.font = `bold ${fs}px "Segoe UI", sans-serif`;
+    ctx.fillStyle = '#facc15';
+    const tw = ctx.measureText(label).width;
+    const inside = r.w * k > tw + 6 && r.h * k > fs + 6;
+    const tx = inside ? r.x * k + 4 : Math.min(r.x * k, cv.width - tw - 2);
+    const ty = inside ? r.y * k + fs + 2 : (r.y * k > fs + 4 ? r.y * k - 4 : (r.y + r.h) * k + fs + 2);
+    ctx.fillText(label, tx, ty);
+    const pw = Math.round(r.w / s.w * 100), ph = Math.round(r.h / s.h * 100);
+    g.resInfo.textContent = `화면 ${s.w}×${s.h} 중 ${r.w}×${r.h} (가로 ${pw}% · 세로 ${ph}%)`;
+  }
+  let resDrag = null;
+  function resPos(e) {
+    const s = gameSys();
+    const b = g.resCanvas.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(s.w - 1, Math.floor((e.clientX - b.left) / b.width * s.w))),
+      y: Math.max(0, Math.min(s.h - 1, Math.floor((e.clientY - b.top) / b.height * s.h))),
+    };
+  }
+  g.resCanvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    g.resCanvas.setPointerCapture(e.pointerId);
+    resDrag = resPos(e);
+    g.w.blur(); g.h.blur();
+    setGameRect(resDrag.x, resDrag.y, 1, 1);
+  });
+  g.resCanvas.addEventListener('pointermove', e => {
+    if (!resDrag) return;
+    const p = resPos(e);
+    setGameRect(Math.min(resDrag.x, p.x), Math.min(resDrag.y, p.y), Math.abs(p.x - resDrag.x) + 1, Math.abs(p.y - resDrag.y) + 1);
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => g.resCanvas.addEventListener(ev, () => { resDrag = null; }));
+  [g.w, g.h].forEach(inp => {
+    inp.addEventListener('input', () => {
+      const w = parseInt(g.w.value, 10), h = parseInt(g.h.value, 10);
+      if (w > 0 && h > 0) setGameRect(state.game.rect.x, state.game.rect.y, w, h);
+    });
+    inp.addEventListener('change', () => {   // 포커스가 빠질 때 제한된 값으로 정리
+      g.w.value = state.game.rect.w;
+      g.h.value = state.game.rect.h;
+    });
+  });
+
+  function loadPresets() {
+    try {
+      const v = JSON.parse(localStorage.getItem(GAME_PRESET_KEY) || '[]');
+      return Array.isArray(v) ? v.filter(p => p && p.w > 0 && p.h > 0) : [];
+    } catch { return []; }
+  }
+  function savePresets(list) {
+    try { localStorage.setItem(GAME_PRESET_KEY, JSON.stringify(list)); } catch {}
+  }
+  // 실행할 때 쓴 크기를 맨 앞에 (같은 크기는 하나만)
+  function addPreset(w, h) {
+    const list = [{ w, h }, ...loadPresets().filter(p => !(p.w === w && p.h === h))].slice(0, GAME_PRESET_MAX);
+    savePresets(list);
+    renderPresets();
+  }
+  function renderPresets() {
+    const list = loadPresets();
+    g.presets.innerHTML = list.length ? '' : '<span class="hint">실행하면 쓴 크기가 여기에 남습니다</span>';
+    list.forEach(p => {
+      const b = document.createElement('button');
+      b.className = 'preset-chip';
+      b.title = '이 크기로 지정';
+      b.textContent = `${p.w}×${p.h}`;
+      const x = document.createElement('span');
+      x.className = 'x';
+      x.title = '프리셋 삭제';
+      x.textContent = '×';
+      x.addEventListener('click', ev => {
+        ev.stopPropagation();
+        savePresets(loadPresets().filter(q => !(q.w === p.w && q.h === p.h)));
+        renderPresets();
+      });
+      b.appendChild(x);
+      b.addEventListener('click', () => setGameSizeCentered(p.w, p.h));
+      g.presets.appendChild(b);
+    });
+  }
+
+  // ---- 4~5. 출력 형식 (단일 / 애니메이션 시트 / 여러 디자인 — 배타 선택) ----
+  function bindToggle(container, attr, onPick) {
+    container.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      onPick(btn.dataset[attr]);
+    });
+  }
+  function markToggle(container, attr, value) {
+    [...container.children].forEach(b => b.classList.toggle('active', b.dataset[attr] === String(value)));
+  }
+  function setGameLayout(layout) {
+    state.game.layout = layout;
+    markToggle(g.layout, 'layout', layout);
+    g.animOpts.classList.toggle('hidden', layout !== 'anim');
+    g.variantsOpts.classList.toggle('hidden', layout !== 'variants');
+    renderGameLayoutInfo();
+  }
+  function setGameDir(dir) { state.game.dir = dir; markToggle(g.dir, 'dir', dir); }
+  function setGameFrames(n) { state.game.frames = n; markToggle(g.frames, 'n', n); renderGameLayoutInfo(); }
+  function setGameVariants(n) { state.game.variants = n; markToggle(g.variants, 'n', n); renderGameLayoutInfo(); }
+  bindToggle(g.layout, 'layout', setGameLayout);
+  bindToggle(g.dir, 'dir', setGameDir);
+  bindToggle(g.frames, 'n', v => setGameFrames(parseInt(v, 10)));
+  bindToggle(g.variants, 'n', v => setGameVariants(parseInt(v, 10)));
+
+  function arValue(name) {
+    return (GAME_AR.find(a => a[0] === name) || ['1:1', 1])[1];
+  }
+  // 칸 수 n을 행×열로 나누는 방법 중, 시트 전체 비율이 지원 비율에 가장 가까운 것 (칸이 덜 찌그러지도록)
+  function gameGrid(layout, n, tw, th) {
+    if (layout === 'single' || n <= 1) return { r: 1, c: 1, ar: nearestAspectRatio(tw, th, GAME_AR) };
+    let best = null;
+    for (let r = 1; r <= n; r++) {
+      if (n % r) continue;
+      const c = n / r;
+      const ratio = (c * tw) / (r * th);
+      const ar = nearestAspectRatio(c * tw, r * th, GAME_AR);
+      // 같은 정도면 정사각에 가까운 배치를 약간 우대
+      const score = Math.abs(Math.log(ratio / arValue(ar))) + 0.1 * Math.abs(Math.log(c / r)) / Math.log(8);
+      if (!best || score < best.score - 1e-9) best = { r, c, ar, score };
+    }
+    return { r: best.r, c: best.c, ar: best.ar };
+  }
+  function gameCount() {
+    const L = state.game.layout;
+    return L === 'anim' ? state.game.frames : L === 'variants' ? state.game.variants : 1;
+  }
+  function renderGameLayoutInfo() {
+    const { w, h } = state.game.rect;
+    const n = gameCount();
+    const grid = gameGrid(state.game.layout, n, w, h);
+    g.layoutInfo.textContent = n > 1
+      ? `격자 가로 ${grid.c}칸 × 세로 ${grid.r}칸 · 요청 비율 ${grid.ar} · 최종 시트 ${grid.c * w}×${grid.r * h}px (칸당 ${w}×${h})`
+      : `요청 비율 ${grid.ar} · 최종 ${w}×${h}px`;
+  }
+
+  // ---- 첨부 파일 (대상 이미지·첨부·드로잉 합쳐 최대 14장) ----
+  function drawCount() {
+    return state.drawDirty && g.drawUse.checked ? 1 : 0;
+  }
+  function gameImageCount() {
+    return (state.currentImage ? 1 : 0) + state.gameAttach.length + drawCount();
+  }
+  function renderGameAttach() {
+    g.attachList.innerHTML = '';
+    state.gameAttach.forEach((ex, i) => {
+      const item = document.createElement('div');
+      item.className = 'extra-img-item';
+      const img = document.createElement('img');
+      img.src = ex.dataURL;
+      img.alt = `첨부 ${i + 1}`;
+      const rm = document.createElement('button');
+      rm.className = 'remove-x';
+      rm.title = '제거';
+      rm.textContent = '×';
+      rm.addEventListener('click', () => {
+        state.gameAttach.splice(i, 1);
+        renderGameAttach();
+      });
+      item.appendChild(img);
+      item.appendChild(rm);
+      g.attachList.appendChild(item);
+    });
+    const used = gameImageCount();
+    g.attachCount.textContent = `(${used}/${GAME_MAX_IMAGES}장 — 대상 ${state.currentImage ? 1 : 0} · 첨부 ${state.gameAttach.length} · 드로잉 ${drawCount()})`;
+    g.attachZone.classList.toggle('hidden', used >= GAME_MAX_IMAGES);
+  }
+  function addGameAttach(img) {
+    if (gameImageCount() >= GAME_MAX_IMAGES) {
+      setStatus(`첨부는 대상 이미지·드로잉 포함 최대 ${GAME_MAX_IMAGES}장입니다.`, 'error');
+      return;
+    }
+    state.gameAttach.push(img);
+    renderGameAttach();
+  }
+  function addGameAttachFiles(files) {
+    [...files].filter(f => f.type.startsWith('image/')).forEach(f => readImageFile(f, addGameAttach));
+  }
+  g.attachZone.addEventListener('click', () => g.attachInput.click());
+  g.attachInput.addEventListener('change', e => {
+    addGameAttachFiles(e.target.files);
+    e.target.value = '';
+  });
+  ['dragenter', 'dragover'].forEach(ev => g.attachZone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    g.attachZone.classList.add('dragging');
+  }));
+  ['dragleave', 'drop'].forEach(ev => g.attachZone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    g.attachZone.classList.remove('dragging');
+  }));
+  g.attachZone.addEventListener('drop', e => addGameAttachFiles(e.dataTransfer.files));
+
+  // ---- 드로잉 패널 (흰 배경 · 검은 펜 고정 · 지우개 · 닫힌 영역 채우기 · 다듬기) ----
+  const dc = g.drawCanvas;
+  const dctx = dc.getContext('2d', { willReadFrequently: true });
+  let drawTool = 'pen';
+  let drawSize = 4;
+  // 실행 취소 / 다시 실행: 작업(획 하나·채우기·다듬기·전체 지우기) 직전 캔버스 스냅샷을 쌓음
+  const DRAW_HISTORY_MAX = 50;
+  const drawUndoStack = [];
+  const drawRedoStack = [];
+  function drawFillWhite() {
+    dctx.fillStyle = '#ffffff';
+    dctx.fillRect(0, 0, dc.width, dc.height);
+  }
+  drawFillWhite();
+  function snapDraw() {
+    return { img: dctx.getImageData(0, 0, dc.width, dc.height), dirty: state.drawDirty };
+  }
+  // 새 작업이 생기면 다시 실행 목록은 비움
+  function pushDrawUndo(snap = snapDraw()) {
+    drawUndoStack.push(snap);
+    if (drawUndoStack.length > DRAW_HISTORY_MAX) drawUndoStack.shift();
+    drawRedoStack.length = 0;
+    renderDrawHistoryBtns();
+  }
+  function restoreDraw(snap) {
+    dctx.putImageData(snap.img, 0, 0);
+    setDrawDirty(snap.dirty);
+    renderDrawHistoryBtns();
+  }
+  function drawUndo() {
+    const prev = drawUndoStack.pop();
+    if (!prev) return;
+    drawRedoStack.push(snapDraw());
+    restoreDraw(prev);
+  }
+  function drawRedo() {
+    const next = drawRedoStack.pop();
+    if (!next) return;
+    drawUndoStack.push(snapDraw());
+    restoreDraw(next);
+  }
+  function renderDrawHistoryBtns() {
+    g.drawUndo.disabled = !drawUndoStack.length;
+    g.drawRedo.disabled = !drawRedoStack.length;
+  }
+  renderDrawHistoryBtns();
+  function setDrawDirty(v) {
+    state.drawDirty = v;
+    renderGameAttach();
+  }
+  function setDrawTool(t) {
+    drawTool = t;
+    markToggle(g.drawTool, 'tool', t);
+  }
+  bindToggle(g.drawTool, 'tool', setDrawTool);
+  g.drawSize.addEventListener('input', () => {
+    drawSize = parseInt(g.drawSize.value, 10);
+    g.drawSizeLabel.textContent = drawSize + 'px';
+  });
+  g.drawUse.addEventListener('change', renderGameAttach);
+  g.drawUndo.addEventListener('click', drawUndo);
+  g.drawRedo.addEventListener('click', drawRedo);
+
+  // 단축키 (게임 그래픽 작업 화면에서만): B 선 긋기 · E 지우개 · G 채우기 · Ctrl+Z 실행 취소 · Ctrl+Y / Ctrl+Shift+Z 다시 실행
+  // 한글 입력 상태에서도 동작하도록 e.key가 아니라 물리 키(e.code)로 판정. 글자 입력 칸에 커서가 있으면 건드리지 않음.
+  document.addEventListener('keydown', e => {
+    if (state.mode !== 'game' || e.altKey || e.metaKey) return;
+    const t = e.target;
+    const typing = t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
+      (t.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'color', 'button', 'file'].includes(t.type));
+    if (typing) return;
+    if (e.ctrlKey) {
+      if (e.code === 'KeyZ' && !e.shiftKey) { e.preventDefault(); drawUndo(); }
+      else if (e.code === 'KeyY' || (e.code === 'KeyZ' && e.shiftKey)) { e.preventDefault(); drawRedo(); }
+      return;
+    }
+    if (e.shiftKey || e.repeat) return;
+    const tool = { KeyB: 'pen', KeyE: 'eraser', KeyG: 'fill' }[e.code];
+    if (tool) { e.preventDefault(); setDrawTool(tool); }
+  });
+  g.drawClear.addEventListener('click', () => {
+    if (!state.drawDirty) return;
+    pushDrawUndo();
+    drawFillWhite();
+    setDrawDirty(false);
+  });
+  function drawPos(e) {
+    const b = dc.getBoundingClientRect();
+    return { x: (e.clientX - b.left) * dc.width / b.width, y: (e.clientY - b.top) * dc.height / b.height };
+  }
+  function drawStroke(a, b) {
+    dctx.strokeStyle = dctx.fillStyle = drawTool === 'eraser' ? '#ffffff' : '#000000';
+    const w = drawTool === 'eraser' ? drawSize * 3 : drawSize;   // 지우개는 펜보다 넓게
+    dctx.lineWidth = w;
+    dctx.lineCap = 'round';
+    dctx.lineJoin = 'round';
+    if (!b) {
+      dctx.beginPath(); dctx.arc(a.x, a.y, w / 2, 0, Math.PI * 2); dctx.fill();
+      return;
+    }
+    dctx.beginPath(); dctx.moveTo(a.x, a.y); dctx.lineTo(b.x, b.y); dctx.stroke();
+  }
+  let drawLast = null;
+  dc.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const p = drawPos(e);
+    if (drawTool === 'fill') {
+      // 실제로 칠해졌을 때만 이력에 남김 (같은 색 위를 눌렀으면 다시 실행 목록도 유지)
+      const snap = snapDraw();
+      if (floodFill(Math.floor(p.x), Math.floor(p.y), g.drawFill.value)) {
+        pushDrawUndo(snap);
+        setDrawDirty(true);
+      }
+      return;
+    }
+    dc.setPointerCapture(e.pointerId);
+    pushDrawUndo();
+    drawLast = p;
+    drawStroke(p);
+    if (drawTool === 'pen' && !state.drawDirty) setDrawDirty(true);
+  });
+  dc.addEventListener('pointermove', e => {
+    if (!drawLast) return;
+    const p = drawPos(e);
+    drawStroke(drawLast, p);
+    drawLast = p;
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => dc.addEventListener(ev, () => { drawLast = null; }));
+
+  // 닫힌 영역 채우기: 누른 지점과 비슷한 색(허용 오차)으로 이어진 영역만 칠함 → 검은 선을 넘지 않음
+  function floodFill(x0, y0, hex) {
+    const W = dc.width, H = dc.height;
+    if (x0 < 0 || y0 < 0 || x0 >= W || y0 >= H) return false;
+    const id = dctx.getImageData(0, 0, W, H);
+    const d = id.data;
+    const fr = parseInt(hex.slice(1, 3), 16), fg = parseInt(hex.slice(3, 5), 16), fb = parseInt(hex.slice(5, 7), 16);
+    const s0 = (y0 * W + x0) * 4;
+    const sr = d[s0], sg = d[s0 + 1], sb = d[s0 + 2];
+    if (Math.abs(sr - fr) + Math.abs(sg - fg) + Math.abs(sb - fb) < 12) return false;
+    const TOL = 120;   // 선 주변 안티에일리어싱 회색까지 채우되 검은 선은 넘지 않는 정도
+    const seen = new Uint8Array(W * H);
+    const stack = new Int32Array(W * H);
+    let sp = 0;
+    stack[sp++] = y0 * W + x0;
+    seen[y0 * W + x0] = 1;
+    while (sp) {
+      const p = stack[--sp];
+      const i = p * 4;
+      d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; d[i + 3] = 255;
+      const x = p % W, y = (p - x) / W;
+      const nb = [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1];
+      for (const q of nb) {
+        if (q < 0 || seen[q]) continue;
+        const j = q * 4;
+        if (Math.abs(d[j] - sr) + Math.abs(d[j + 1] - sg) + Math.abs(d[j + 2] - sb) <= TOL) {
+          seen[q] = 1;
+          stack[sp++] = q;
+        }
+      }
+    }
+    dctx.putImageData(id, 0, 0);
+    return true;
+  }
+
+  // 다듬기: 나노 바나나에 드로잉을 보내 같은 구도의 깔끔한 선화로 받음 (실행 취소로 복구 가능)
+  const REFINE_PROMPT =
+    `This is a rough hand drawing on a white background. Redraw it as clean line art: replace the rough, shaky, broken or overlapping strokes with single smooth, confident black lines of consistent weight, and close small gaps in outlines. ` +
+    `STRICT CONSTRAINTS: Keep exactly the same subject, composition, silhouette, proportions, pose, and position on the canvas — the result must overlay the original drawing. ` +
+    `Do NOT add new objects, details, shading, texture, or background. Keep any existing flat fill colors in the same regions as flat colors. ` +
+    `Pure white background, black lines only (plus the existing flat fills). No text.`;
+  let refining = false;
+  g.drawRefine.addEventListener('click', async () => {
+    if (refining) return;
+    if (!state.apiKey) { g.drawStatus.textContent = 'API 키를 먼저 저장하세요.'; return; }
+    if (!state.drawDirty) { g.drawStatus.textContent = '먼저 그림을 그리세요.'; return; }
+    refining = true;
+    g.drawRefine.disabled = true;
+    g.drawStatus.innerHTML = '<span class="spinner"></span>선 다듬는 중...';
+    try {
+      const png = dc.toDataURL('image/png').split(',')[1];
+      const out = await requestImage({
+        contents: [{ parts: [{ inlineData: { mimeType: 'image/png', data: png } }, { text: REFINE_PROMPT }] }],
+        generationConfig: { imageConfig: { aspectRatio: '1:1' } },
+      });
+      const im = await loadImage(out.dataURL);
+      pushDrawUndo();
+      drawFillWhite();
+      dctx.drawImage(im, 0, 0, dc.width, dc.height);
+      setDrawDirty(true);
+      g.drawStatus.textContent = '완료 (마음에 안 들면 실행 취소)';
+    } catch (e) {
+      console.error(e);
+      g.drawStatus.textContent = '실패: ' + (e.message || String(e));
+    } finally {
+      refining = false;
+      g.drawRefine.disabled = false;
+    }
+  });
+
+  // ---- 프롬프트 조립 ----
+  function readGameConfig() {
+    const s = gameSys();
+    const { w, h } = state.game.rect;
+    const layout = state.game.layout;
+    const n = gameCount();
+    return {
+      sysId: s.id, w, h, layout, n, grid: gameGrid(layout, n, w, h),
+      dir: state.game.dir, frames: state.game.frames, variants: state.game.variants,
+      motion: g.motion.value.trim(),
+      transparent: g.transparent.checked, palette: g.palette.checked,
+      prompt: g.prompt.value.trim(),
+    };
+  }
+  function buildGamePrompt(cfg, refs) {
+    const s = GAME_SYSTEMS.find(x => x.id === cfg.sysId);
+    const { r, c } = cfg.grid;
+    const sheet = r * c > 1;
+    const L = [];
+    L.push(`TASK TYPE: Create original in-game pixel-art graphics for a retro video game.`);
+    if (refs.editBase) {
+      L.push(`An EDIT BASE image is provided: an existing asset already made for this exact target. Modify it ONLY as described in the ADDITIONAL REQUEST and keep everything else (design, colors, pose, layout, framing, cell arrangement) identical. If no change is requested, redraw it more faithfully to the system rules below.`);
+    }
+    L.push(`TARGET GRAPHICS SYSTEM (MANDATORY): ${s.full}. Native screen resolution ${s.w}x${s.h}. Color rules: ${s.color}. Visual character: ${s.look}. The result must look like a genuine asset running on ${s.full} hardware.`);
+    L.push(`TARGET SIZE (MANDATORY): ${sheet ? 'Each cell' : 'The asset'} will be shown at exactly ${cfg.w}x${cfg.h} pixels on that ${s.w}x${s.h} screen. ` +
+      `Design at that pixel density: imagine a ${cfg.w}x${cfg.h} pixel grid scaled up to fill ${sheet ? 'each cell' : 'the canvas'}, and draw with large, uniform, square pixel blocks that follow that grid. ` +
+      `No anti-aliasing, no blur, no soft gradients, no detail finer than one grid pixel.`);
+    if (cfg.layout === 'anim') {
+      const d = GAME_DIR[cfg.dir];
+      L.push(`LAYOUT — ANIMATION SPRITE SHEET (MANDATORY): Create a COMPLETELY NEW image on a blank canvas: a player-character animation sprite sheet of EXACTLY ${cfg.n} frames in a grid of ${r} row(s) x ${c} column(s). ` +
+        `All cells are equal in size and fill the canvas edge to edge; the character is drawn at the same scale and the same position (feet on the same baseline) in every cell, and never crosses into a neighboring cell. ` +
+        `Reading order is left to right, then top to bottom. Motion: ${cfg.motion}. Frame 1 is the starting pose; the motion progresses evenly through all frames and the last frame flows back into frame 1 so the sequence loops. ` +
+        `FACING: the character is ${d.face} in EVERY frame, and the motion is ${d.motion} — for example, a punch by a character facing the viewer is thrown toward the viewer, not sideways. ` +
+        `Exactly ${cfg.n} frames — no more, no fewer, no empty or merged cells. No motion blur or afterimages.`);
+    } else if (cfg.layout === 'variants') {
+      L.push(`LAYOUT — DESIGN VARIATIONS SHEET (MANDATORY): Create a COMPLETELY NEW image on a blank canvas showing EXACTLY ${cfg.n} different design variations of the requested subject, in a grid of ${r} row(s) x ${c} column(s), one variation per cell. ` +
+        `All cells are equal in size and fill the canvas edge to edge. Each variation is a distinct in-game sprite (vary the outfit, armor, colors, weapons or equipment) while keeping the same body proportions, the same facing direction and the same pose, drawn at the same scale, centered in its cell, never crossing into a neighboring cell. ` +
+        `Exactly ${cfg.n} sprites — no empty or merged cells.`);
+    } else if (!refs.editBase) {
+      L.push(`LAYOUT: exactly ONE subject, centered, the whole subject visible (full body for characters), filling about 85% of the canvas with an even margin.`);
+    }
+    L.push(cfg.transparent
+      ? `BACKGROUND: fully transparent. Only the subject${sheet ? 's' : ''} may have opaque pixels — no ground, no cast-shadow plate, no scenery, no backdrop color, no cell borders.`
+      : `BACKGROUND: a single plain flat color behind the subject unless the additional request asks for a scene${sheet ? '; the same background in every cell, with no borders between cells' : ''}.`);
+    if (refs.attach) {
+      L.push(`ATTACHMENT images are references: use them for the subject's design, costume, colors and identity, but convert everything fully to the target system's pixel-art rules above. Do NOT copy their background, composition, resolution or rendering style.`);
+    }
+    if (refs.sketch) {
+      L.push(`The DESIGN SKETCH is the user's own drawing: follow its silhouette, shapes, pose and composition closely as the primary design source; its fill colors indicate the intended colors. Turn it into finished pixel art — do not keep the sketchy lines.`);
+    }
+    if (!cfg.prompt && !refs.attach && !refs.sketch && !refs.editBase) {
+      L.push(`SUBJECT: a generic character suitable for this system.`);
+    }
+    if (cfg.prompt) {
+      L.push(`ADDITIONAL REQUEST (lower priority than every rule above — if it conflicts with them, the rules above win): ${cfg.prompt}`);
+    }
+    L.push(`FINAL CHECK: no text, labels, numbers, signatures, UI, frames or grid lines anywhere in the image.`);
+    return L.join('\n\n');
+  }
+
+  // ---- 후처리: 목표 px로 축소 (+투명, +팔레트 제한) ----
+  // 칸마다 목표 비율로 가운데를 맞춰 자른 뒤, 블록마다 "가장 많은 색"을 골라 1px로 (평균보다 도트가 덜 뭉개짐)
+  async function pixelize(dataURL, cfg) {
+    const im = await loadImage(dataURL);
+    const W = im.width, H = im.height;
+    const sc = document.createElement('canvas');
+    sc.width = W; sc.height = H;
+    const sctx = sc.getContext('2d', { willReadFrequently: true });
+    sctx.drawImage(im, 0, 0);
+    const sd = sctx.getImageData(0, 0, W, H).data;
+    let hadAlpha = false;
+    for (let i = 3; i < sd.length; i += 4 * 97) { if (sd[i] < 128) { hadAlpha = true; break; } }
+    const { r: rows, c: cols } = cfg.grid;
+    const tw = cfg.w, th = cfg.h;
+    const OW = tw * cols, OH = th * rows;
+    const out = new ImageData(OW, OH);
+    const od = out.data;
+    const cellW = W / cols, cellH = H / rows, want = tw / th;
+    const buckets = new Map();
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        let cw = cellW, ch = cellH;
+        if (cw / ch > want) cw = ch * want; else ch = cw / want;
+        const ox = col * cellW + (cellW - cw) / 2, oy = row * cellH + (cellH - ch) / 2;
+        const bw = cw / tw, bh = ch / th;
+        for (let y = 0; y < th; y++) {
+          for (let x = 0; x < tw; x++) {
+            // 블록 가장자리(이웃 도트와 섞인 부분)를 빼고 가운데 60%만 봄
+            const ix0 = Math.floor(ox + (x + 0.2) * bw), iy0 = Math.floor(oy + (y + 0.2) * bh);
+            const ix1 = Math.min(W, Math.max(ix0 + 1, Math.ceil(ox + (x + 0.8) * bw)));
+            const iy1 = Math.min(H, Math.max(iy0 + 1, Math.ceil(oy + (y + 0.8) * bh)));
+            buckets.clear();
+            let total = 0, clear = 0, bestKey = -1, bestN = 0;
+            for (let py = iy0; py < iy1; py++) {
+              for (let px = ix0; px < ix1; px++) {
+                const i = (py * W + px) * 4;
+                total++;
+                if (cfg.transparent && sd[i + 3] < 128) { clear++; continue; }
+                const key = ((sd[i] >> 4) << 8) | ((sd[i + 1] >> 4) << 4) | (sd[i + 2] >> 4);
+                let bk = buckets.get(key);
+                if (!bk) { bk = [0, 0, 0, 0]; buckets.set(key, bk); }
+                bk[0]++; bk[1] += sd[i]; bk[2] += sd[i + 1]; bk[3] += sd[i + 2];
+                if (bk[0] > bestN) { bestN = bk[0]; bestKey = key; }
+              }
+            }
+            const o = ((row * th + y) * OW + col * tw + x) * 4;
+            if (bestKey < 0 || clear * 2 > total) { od[o + 3] = 0; continue; }
+            const bk = buckets.get(bestKey);
+            od[o] = Math.round(bk[1] / bk[0]); od[o + 1] = Math.round(bk[2] / bk[0]); od[o + 2] = Math.round(bk[3] / bk[0]);
+            od[o + 3] = 255;
+          }
+        }
+      }
+    }
+    if (cfg.palette) limitPalette(od, GAME_SYSTEMS.find(s => s.id === cfg.sysId).pal);
+    const oc = document.createElement('canvas');
+    oc.width = OW; oc.height = OH;
+    oc.getContext('2d').putImageData(out, 0, 0);
+    const url = oc.toDataURL('image/png');
+    return { dataURL: url, b64: url.split(',')[1], width: OW, height: OH, srcW: W, srcH: H, hadAlpha };
+  }
+
+  function colorDist(a, b) {   // 사람 눈에 가깝게 G를 무겁게
+    const dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
+    return 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+  }
+  function nearestColor(c, pal) {
+    let best = pal[0], bd = Infinity;
+    for (const p of pal) { const d = colorDist(c, p); if (d < bd) { bd = d; best = p; } }
+    return best;
+  }
+  function quantBits(v, bits) {
+    const m = (1 << bits) - 1;
+    return Math.round(Math.round(v * m / 255) * 255 / m);
+  }
+  // 미디언 컷: 색 상자를 가장 넓은 채널의 중앙값으로 쪼개 k색 대표 팔레트를 만듦
+  function medianCut(colors, k) {
+    const uniq = new Map();
+    for (const c of colors) uniq.set((c[0] << 16) | (c[1] << 8) | c[2], c);
+    if (uniq.size <= k) return [...uniq.values()];
+    let boxes = [colors];
+    while (boxes.length < k) {
+      let bi = -1, bRange = 0, bCh = 0;
+      boxes.forEach((box, i) => {
+        if (box.length < 2) return;
+        for (let ch = 0; ch < 3; ch++) {
+          let lo = 255, hi = 0;
+          for (const c of box) { if (c[ch] < lo) lo = c[ch]; if (c[ch] > hi) hi = c[ch]; }
+          if (hi - lo > bRange) { bRange = hi - lo; bi = i; bCh = ch; }
+        }
+      });
+      if (bi < 0) break;
+      const box = boxes[bi].slice().sort((a, b) => a[bCh] - b[bCh]);
+      const mid = box.length >> 1;
+      boxes.splice(bi, 1, box.slice(0, mid), box.slice(mid));
+    }
+    return boxes.map(box => {
+      const s = [0, 0, 0];
+      for (const c of box) { s[0] += c[0]; s[1] += c[1]; s[2] += c[2]; }
+      return s.map(v => Math.round(v / box.length));
+    });
+  }
+  function limitPalette(od, pal) {
+    const colors = [];
+    for (let i = 0; i < od.length; i += 4) {
+      if (od[i + 3] === 0) continue;
+      let c = [od[i], od[i + 1], od[i + 2]];
+      if (pal.bits) c = c.map(v => quantBits(v, pal.bits));
+      colors.push(c);
+    }
+    if (!colors.length) return;
+    let P = null;
+    if (pal.max) {
+      P = medianCut(colors, pal.max);
+      if (pal.bits) P = P.map(c => c.map(v => quantBits(v, pal.bits)));
+      if (pal.fixed) P = P.map(c => nearestColor(c, pal.fixed));
+    } else if (pal.fixed) {
+      P = pal.fixed;
+    }
+    let k = 0;
+    for (let i = 0; i < od.length; i += 4) {
+      if (od[i + 3] === 0) continue;
+      const c = colors[k++];
+      const m = P ? nearestColor(c, P) : c;
+      od[i] = m[0]; od[i + 1] = m[1]; od[i + 2] = m[2];
+    }
+  }
+
+  // ---- 검증 · 실행 ----
+  function validateGame() {
+    if (!state.apiKey) return 'API 키를 먼저 입력·저장하세요.';
+    const hasImg = !!state.currentImage || state.gameAttach.length > 0 || drawCount() > 0;
+    if (!g.prompt.value.trim() && !hasImg) return '게임 그래픽: 자유 프롬프트를 쓰거나 이미지(대상·첨부·드로잉)를 넣으세요.';
+    if (state.game.layout === 'anim' && !g.motion.value.trim()) return '애니메이션 시트: 동작을 입력하세요.';
+    if (gameImageCount() > GAME_MAX_IMAGES) return `이미지는 대상·첨부·드로잉 합쳐 최대 ${GAME_MAX_IMAGES}장입니다.`;
+    return null;
+  }
+
+  async function runGame() {
+    running = true;
+    els.runBtn.disabled = true;
+    const cfg = readGameConfig();
+    const s = GAME_SYSTEMS.find(x => x.id === cfg.sysId);
+    addPreset(cfg.w, cfg.h);
+    setStatus(`<span class="spinner"></span>${escapeHtml(s.name)} 그래픽 생성 중...`, '');
+    try {
+      const input = [];
+      const refs = { editBase: false, attach: 0, sketch: false };
+      const pushImg = (label, mime, data) => {
+        input.push({ type: 'text', text: label });
+        input.push({ type: 'image', mime_type: mime, data });
+      };
+      if (state.currentImage) {
+        if (state.currentImage.fromGame) {
+          refs.editBase = true;
+          pushImg('EDIT BASE — the existing asset to modify:', state.currentImage.mimeType, state.currentImage.data);
+        } else {
+          refs.attach++;
+          pushImg(`ATTACHMENT ${refs.attach} — reference image:`, state.currentImage.mimeType, state.currentImage.data);
+        }
+      }
+      state.gameAttach.forEach(a => {
+        refs.attach++;
+        pushImg(`ATTACHMENT ${refs.attach} — reference image:`, a.mimeType, a.data);
+      });
+      if (drawCount()) {
+        refs.sketch = true;
+        pushImg("DESIGN SKETCH — the user's own drawing:", 'image/png', dc.toDataURL('image/png').split(',')[1]);
+      }
+      const promptText = buildGamePrompt(cfg, refs);
+      input.push({ type: 'text', text: promptText });
+      const dirKo = { up: '상', down: '하', left: '좌', right: '우' }[cfg.dir];
+      const layoutKo = cfg.layout === 'anim' ? `애니메이션 ${cfg.n}프레임 (${cfg.motion}, ${dirKo})`
+        : cfg.layout === 'variants' ? `디자인 ${cfg.n}종` : '단일';
+      const imgKo = [refs.editBase && '수정 대상', refs.attach && `첨부 ${refs.attach}`, refs.sketch && '드로잉'].filter(Boolean).join('·');
+      const step = makeStep('game', cfg.prompt,
+        `${s.name} · ${cfg.w}×${cfg.h} · ${layoutKo}` + (cfg.transparent ? ' · 투명' : '') + (cfg.palette ? ' · 팔레트 제한' : '') +
+        (imgKo ? ` · 이미지: ${imgKo}` : ''), promptText);
+      const raw = await requestInteraction({
+        model: MODEL_ID,
+        input,
+        response_format: {
+          type: 'image',
+          mime_type: 'image/png',
+          background: cfg.transparent ? 'transparent' : 'opaque',
+          aspect_ratio: cfg.grid.ar,
+          image_size: cfg.n > 1 ? '2K' : '1K',
+        },
+      }, '게임 그래픽');
+      setStatus('<span class="spinner"></span>목표 크기로 가공 중...', '');
+      const px = await pixelize(raw.dataURL, cfg);
+      const sheet = cfg.n > 1;
+      addResult({
+        dataURL: px.dataURL, b64: px.b64, mimeType: 'image/png', taskKey: 'game', pixel: true,
+        srcName: `${s.file}_${cfg.w}x${cfg.h}` + (sheet ? `_${cfg.layout === 'anim' ? '애니' : '디자인'}${cfg.n}` : ''),
+        rawDataURL: raw.dataURL, rawB64: raw.b64, rawMime: raw.mime,
+        gameCfg: cfg,
+        history: withHistory(state.currentImage, step),
+      });
+      const alphaNote = cfg.transparent && !px.hadAlpha ? ' · ⚠ 투명 배경이 적용되지 않은 출력' : '';
+      setStatus(`완료 — AI 출력 ${px.srcW}×${px.srcH} → ${px.width}×${px.height}px` +
+        (sheet ? ` (가로 ${cfg.grid.c} × 세로 ${cfg.grid.r}칸, 칸당 ${cfg.w}×${cfg.h})` : '') +
+        (cfg.palette ? ' · 팔레트 제한 적용' : '') + alphaNote, alphaNote ? 'error' : 'success');
+    } catch (e) {
+      console.error(e);
+      setStatus('실패: ' + (e.message || String(e)), 'error');
+    } finally {
+      running = false;
+      els.runBtn.disabled = false;
+    }
+  }
+
+  // 게임 결과를 넘겨받을 때 생성 당시 설정을 되살림 (수정 작업이 같은 조건으로 다시 가공되도록)
+  function applyGameCfg(cfg) {
+    if (GAME_SYSTEMS.some(s => s.id === cfg.sysId)) g.system.value = cfg.sysId;
+    renderGameSystemInfo();
+    g.transparent.checked = !!cfg.transparent;
+    g.palette.checked = !!cfg.palette;
+    setGameDir(cfg.dir);
+    setGameFrames(cfg.frames);
+    setGameVariants(cfg.variants);
+    g.motion.value = cfg.motion || '';
+    setGameLayout(cfg.layout);
+    setGameSizeCentered(cfg.w, cfg.h);
+  }
+
+  // 초기화
+  renderGameSystemInfo();
+  {
+    const p = loadPresets()[0];
+    setGameSizeCentered(p ? p.w : 32, p ? p.h : 32);
+  }
+  renderPresets();
+  renderGameAttach();
+
+
+  // ====== Mask canvas ======
+  function clearMask() {
+    const ctx = els.maskCanvas.getContext('2d');
+    ctx.clearRect(0, 0, els.maskCanvas.width, els.maskCanvas.height);
+    state.isMaskingDrawn = false;
+  }
+  els.clearMaskBtn.addEventListener('click', clearMask);
+
+  function updateMaskCanvasState() {
+    const show = (state.currentTask === 'erase' && state.eraseMode === 'mask');
+    els.imageStage.classList.toggle('masking', show);
+  }
+
+  els.eraseMode.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    [...els.eraseMode.children].forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.eraseMode = btn.dataset.mode;
+    els.eraseTextArea.classList.toggle('hidden', state.eraseMode !== 'text');
+    els.eraseMaskArea.classList.toggle('hidden', state.eraseMode !== 'mask');
+    updateMaskCanvasState();
+  });
+
+  els.brushSize.addEventListener('input', () => {
+    state.brushSize = parseInt(els.brushSize.value, 10);
+    els.brushSizeLabel.textContent = state.brushSize + 'px';
+  });
+
+  // Brush drawing on mask canvas
+  let drawing = false;
+  let lastPos = null;
+  function getCanvasPos(e) {
+    const rect = els.maskCanvas.getBoundingClientRect();
+    const scaleX = els.maskCanvas.width / rect.width;
+    const scaleY = els.maskCanvas.height / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
+  }
+  els.maskCanvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    els.maskCanvas.setPointerCapture(e.pointerId);
+    drawing = true;
+    lastPos = getCanvasPos(e);
+    drawDot(lastPos.x, lastPos.y);
+    state.isMaskingDrawn = true;
+  });
+  els.maskCanvas.addEventListener('pointermove', e => {
+    if (!drawing) return;
+    const p = getCanvasPos(e);
+    drawLine(lastPos.x, lastPos.y, p.x, p.y);
+    lastPos = p;
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev =>
+    els.maskCanvas.addEventListener(ev, () => { drawing = false; lastPos = null; })
+  );
+  function drawDot(x, y) {
+    const ctx = els.maskCanvas.getContext('2d');
+    ctx.fillStyle = 'rgba(255, 30, 30, 0.55)';
+    ctx.beginPath(); ctx.arc(x, y, state.brushSize / 2, 0, Math.PI * 2); ctx.fill();
+  }
+  function drawLine(x1, y1, x2, y2) {
+    const ctx = els.maskCanvas.getContext('2d');
+    ctx.strokeStyle = 'rgba(255, 30, 30, 0.55)';
+    ctx.lineWidth = state.brushSize;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+
+  // ====== Build prompts (with constraint clauses) ======
+  function buildPrompt() {
+    const t = state.currentTask;
+    if (t === 'upscale') {
+      const tgt = UPSCALE_TARGETS[activeResTarget()];
+      return `Upscale this image to ${tgt.promptText}. Output at the largest native resolution you can produce. ` +
+        `STRICT CONSTRAINTS: Preserve all existing details, textures, colors, edges, and proportions exactly as they appear in the original. ` +
+        `Do NOT invent, hallucinate, redraw, or add any new details that are not present in the original. ` +
+        `Do NOT crop, pad, letterbox, or re-frame the image — keep the same composition and aspect ratio. ` +
+        `Output a sharper, larger version of the same image with the same content.`;
+    }
+    if (t === 'restore') {
+      const lowlight = els.restoreLowlight.value;
+      const lowlightText =
+        lowlight === 'weak' ? 'Apply mild low-light correction: gently lift exposure and reduce shadow noise without changing the overall look. ' :
+        lowlight === 'strong' ? 'Apply strong low-light correction: significantly brighten the dark capture to a properly exposed level, while aggressively suppressing the noise that accompanies brightening. ' :
+        '';
+      const resTarget = els.restoreTarget.value;
+      const upscaleText = resTarget === 'none' ? ''
+        : `Also upscale the image to ${UPSCALE_TARGETS[resTarget].promptText} while preserving existing detail. ` +
+          `Do NOT crop, pad, letterbox, or re-frame the image — keep the same composition and aspect ratio. `;
+      return `Restore this low-quality video frame capture to look like a clean photograph taken with a dedicated camera. ` +
+        `Remove video compression artifacts (macroblocking, color banding, mosquito noise, motion smearing), denoise, and recover sharp edges. ` +
+        lowlightText + upscaleText +
+        `STRICT CONSTRAINTS: Preserve the identity of any people exactly — do not alter facial features, expressions, hairstyles, or body proportions. ` +
+        `Preserve all on-screen text, logos, UI elements, HUD, and game interface graphics exactly as they appear in the original (same characters, same fonts, same layout). ` +
+        `Do not redesign, restyle, or invent new content. Only clean up what is already there.`;
+    }
+    if (t === 'reshape') {
+      const user = els.reshapePrompt.value.trim();
+      const nExtra = state.reshapeExtras.length;
+      const subject = nExtra ? 'the TARGET IMAGE' : 'this image';
+      const refClause = nExtra
+        ? `${nExtra} REFERENCE IMAGE(s) are provided after the target image. Use them ONLY as visual guidance for the shape/proportion change requested above (for example, the target form, silhouette, or proportions to match). ` +
+          `The reference images contribute geometry/shape guidance only — do NOT copy their colors, materials, textures, or design details into the result, and do NOT output the reference images themselves. `
+        : '';
+      return `Modify ${subject} as follows: ${user} ` +
+        refClause +
+        `STRICT CONSTRAINTS: Change ONLY the shape and proportions as instructed. ` +
+        `Preserve the original design language, color palette, materials, textures, surface details, and overall art direction of ${subject} exactly. ` +
+        `The result must look like the SAME object with different shape or proportions, not a redesigned or restyled object.`;
+    }
+    if (t === 'restyle') {
+      const user = els.restylePrompt.value.trim();
+      return `Change the visual style of this image to: ${user} ` +
+        `STRICT CONSTRAINTS: Preserve the composition, subject placement, poses, camera angle, and what is depicted exactly. ` +
+        `Change ONLY the rendering/art style. Do not add, remove, replace, or rearrange any subjects or scene elements.`;
+    }
+    if (t === 'erase') {
+      if (state.eraseMode === 'text') {
+        const user = els.erasePrompt.value.trim();
+        return `Remove the following from this image: ${user}. ` +
+          `Fill the removed area naturally so it matches the surrounding background, lighting, shadows, and texture seamlessly. ` +
+          `Do not leave any trace of the removed element. Do not alter any other part of the image.`;
+      } else {
+        return `The areas marked with semi-transparent RED overlay in this image must be REMOVED. ` +
+          `Fill those marked areas naturally so they seamlessly match the surrounding background, lighting, shadows, and texture. ` +
+          `Do not leave any trace of the original content beneath the red overlay, and do not leave any trace of the red overlay itself in the output. ` +
+          `Do not modify any area that is not marked in red.`;
+      }
+    }
+    return '';
+  }
+
+  // ====== Image payload preparation ======
+  // For erase+mask: composite original image + red mask overlay → send composite.
+  async function preparePayloadImage() {
+    if (state.currentTask === 'erase' && state.eraseMode === 'mask' && state.isMaskingDrawn) {
+      const w = state.currentImage.width;
+      const h = state.currentImage.height;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      const tmp = new Image();
+      await new Promise((res, rej) => {
+        tmp.onload = res; tmp.onerror = rej;
+        tmp.src = state.currentImage.dataURL;
+      });
+      ctx.drawImage(tmp, 0, 0, w, h);
+      ctx.drawImage(els.maskCanvas, 0, 0, w, h);
+      const dataURL = c.toDataURL('image/png');
+      const b64 = dataURL.split(',')[1];
+      return { data: b64, mimeType: 'image/png' };
+    }
+    return { data: state.currentImage.data, mimeType: state.currentImage.mimeType };
+  }
+
+
+  // ====== Post-process: 타겟 최소 해상도 미달 시 로컬 보간 확대 (upscale 안전망) ======
+  // API가 타겟보다 작게 돌려준 경우에만 동작. 보간이므로 디테일이 늘지는 않음.
+  async function ensureMinSize(dataURL, minLong, minShort) {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataURL; });
+    const long = Math.max(img.width, img.height);
+    const short = Math.min(img.width, img.height);
+    const factor = Math.max(minLong / long, minShort / short);
+    if (factor <= 1.001) return null;
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * factor);
+    c.height = Math.round(img.height * factor);
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const out = c.toDataURL('image/png');
+    return { dataURL: out, b64: out.split(',')[1], mimeType: 'image/png', fromW: img.width, fromH: img.height };
+  }
+
+  // ====== Validation ======
+  function validateTask() {
+    const t = state.currentTask;
+    if (t === 'game') return validateGame();   // 대상 이미지 없이도 실행 가능 (프롬프트·첨부·드로잉)
+    const isBatch = t === 'upscale' && state.upscaleQueue.length > 0;
+    if (!state.currentImage && !isBatch) return '대상 이미지를 먼저 업로드하세요.';
+    if (!state.apiKey) return 'API 키를 먼저 입력·저장하세요.';
+    if (t === 'reshape' && !els.reshapePrompt.value.trim()) return '형태 변형: 지시 문구를 입력하세요.';
+    if (t === 'restyle' && !els.restylePrompt.value.trim()) return '스타일 변경: 목표 스타일을 입력하세요.';
+    if (t === 'erase') {
+      if (state.eraseMode === 'text' && !els.erasePrompt.value.trim()) return '요소 삭제: 제거 대상을 입력하세요.';
+      if (state.eraseMode === 'mask' && !state.isMaskingDrawn) return '요소 삭제: 이미지 위에 마스크 영역을 칠하세요.';
+    }
+    return null;
+  }
+
+  // ====== Run ======
+  let running = false;
+  els.runBtn.addEventListener('click', runTask);
+
+  // upscale / restore(해상도 키우기): imageSize 기본값 1K가 출력 상한(16:9 → 1376×768)이
+  // 되므로 타겟을 명시. 비율도 함께 보내 원본 프레이밍을 유지.
+  function resGenerationConfig(resTarget, w, h) {
+    return { imageConfig: { imageSize: resTarget, aspectRatio: nearestAspectRatio(w, h) } };
+  }
+
+  // generateContent 호출 → 첫 이미지 part 반환. 실패 시 사람이 읽을 메시지로 throw.
+  async function requestImage(reqBody) {
+    const url = `${API_ENDPOINT}?key=${encodeURIComponent(state.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reqBody),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      let msg = `HTTP ${res.status}`;
+      try {
+        const j = JSON.parse(text);
+        if (j.error && j.error.message) msg = `HTTP ${res.status}: ${j.error.message}`;
+      } catch { msg = `HTTP ${res.status}: ${text.slice(0, 500)}`; }
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const imgPart = parts.find(p => p.inlineData || p.inline_data);
+    if (!imgPart) {
+      const txt = parts.find(p => p.text)?.text || '';
+      const reason = data?.candidates?.[0]?.finishReason || '';
+      throw new Error(`이미지 응답이 없습니다. ${reason ? '[finish: '+reason+'] ' : ''}${txt ? '응답 텍스트: ' + txt.slice(0, 200) : ''}`);
+    }
+    const inline = imgPart.inlineData || imgPart.inline_data;
+    const mime = inline.mimeType || inline.mime_type || 'image/png';
+    const b64 = inline.data;
+    return { dataURL: `data:${mime};base64,${b64}`, b64, mime };
+  }
+
+  // API 출력이 타겟 최소 해상도에 못 미치면 로컬 보간으로 끌어올림. note는 상태창 표기용.
+  // longOnly: 전용 업스케일은 원본 비율 그대로라 극단 비율(예 8:1)에서 단변 기준을 쓰면 과대 확대되므로 장변만 봄
+  async function topUpToTarget(out, resTarget, longOnly = false) {
+    const tgt = UPSCALE_TARGETS[resTarget];
+    const topped = await ensureMinSize(out.dataURL, tgt.minLong, longOnly ? 0 : tgt.minShort);
+    if (!topped) return { ...out, note: '' };
+    return {
+      dataURL: topped.dataURL, b64: topped.b64, mime: topped.mimeType,
+      note: ` (API 출력 ${topped.fromW}×${topped.fromH} → 로컬 보간 확대)`,
+    };
+  }
+
+  // ====== 나노 바나나 3 전용 업스케일 (Interactions API, task=upscale) ======
+  // 응답 구조는 문서상 interaction.output_image.data(base64)이지만, 필드 위치가 달라도 찾도록 탐색.
+  function findImageData(obj, depth = 0) {
+    if (!obj || typeof obj !== 'object' || depth > 8) return null;
+    if (obj.output_image && typeof obj.output_image.data === 'string') {
+      const o = obj.output_image;
+      return { b64: o.data, mime: o.mime_type || o.mimeType || 'image/png' };
+    }
+    const mime = obj.mime_type || obj.mimeType;
+    if (typeof obj.data === 'string' && obj.data.length > 100 && (obj.type === 'image' || (mime && mime.startsWith('image/')))) {
+      return { b64: obj.data, mime: mime || 'image/png' };
+    }
+    for (const v of Object.values(obj)) {
+      const found = findImageData(v, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  // Interactions 엔드포인트 공용 호출 (전용 업스케일 · 게임 그래픽). 실패 시 사람이 읽을 메시지로 throw.
+  async function requestInteraction(body, tag) {
+    let res;
+    try {
+      res = await fetch(INTERACTIONS_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': state.apiKey,
+        },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      // 서버 응답 전 단계에서 막힘: 인터넷 연결 또는 브라우저 CORS 차단
+      throw new Error(`[${tag}] 요청이 서버에 닿지 못했습니다 (인터넷 연결 또는 브라우저 보안(CORS) 차단). 원문: ${e.message}`);
+    }
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch {}
+    if (!res.ok) {
+      const msg = data?.error?.message || text.slice(0, 500);
+      throw new Error(`[${tag}] HTTP ${res.status}: ${msg}`);
+    }
+    const found = findImageData(data);
+    if (!found) {
+      const status = data?.status ? `[status: ${data.status}] ` : '';
+      const uri = text.match(/"(gs:\/\/[^"]+)"/);
+      throw new Error(`[${tag}] 이미지 응답이 없습니다. ${status}` +
+        (uri ? `결과가 파일 경로로 반환됨: ${uri[1]}` : `응답: ${text.slice(0, 300)}`));
+    }
+    return { dataURL: `data:${found.mime};base64,${found.b64}`, b64: found.b64, mime: found.mime };
+  }
+
+  async function requestNativeUpscale(img, resTarget) {
+    return requestInteraction({
+      model: MODEL_ID,
+      input: [{ type: 'image', mime_type: img.mimeType, data: img.data }],   // 텍스트 넣으면 400
+      generation_config: { image_config: { task: 'upscale' } },              // aspect_ratio 넣으면 400
+      response_format: { type: 'image', image_size: resTarget, mime_type: 'image/png' },
+    }, '전용 업스케일');
+  }
+
+  function loadImage(dataURL) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = dataURL;
+    });
+  }
+
+  function loadImageSize(dataURL) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res({ width: im.width, height: im.height });
+      im.onerror = rej;
+      im.src = dataURL;
+    });
+  }
+
+  // 업스케일 1장 (단일 실행·일괄 처리 공용). img = { data, mimeType, width, height }
+  // 반환: { dataURL, b64, mime, note } — note는 상태창 표기용(로컬 보간·2단계 처리 여부)
+  async function upscaleOne(img, resTarget, method, prompt, onStage) {
+    let out;
+    let stageNote = '';
+    if (method === 'native') {
+      let src = img;
+      if (resTarget === '8K' && Math.max(img.width, img.height) < NATIVE_8K_MIN_INPUT_LONG) {
+        // 8K는 2K급 이상 입력이 필요 → 2K로 먼저 올린 뒤 8K
+        onStage && onStage('2K 1단계');
+        const mid = await requestNativeUpscale(img, '2K');
+        const dim = await loadImageSize(mid.dataURL);
+        src = { data: mid.b64, mimeType: mid.mime, ...dim };
+        onStage && onStage('8K 2단계');
+        stageNote = ' (2K → 8K 2단계 처리)';
+      }
+      out = await requestNativeUpscale(src, resTarget);
+    } else {
+      out = await requestImage({
+        contents: [{ parts: [
+          { inlineData: { mimeType: img.mimeType, data: img.data } },
+          { text: prompt },
+        ] }],
+        generationConfig: resGenerationConfig(resTarget, img.width, img.height),
+      });
+    }
+    const topped = await topUpToTarget(out, resTarget, method === 'native');
+    return { ...topped, note: stageNote + topped.note, interpolated: !!topped.note };
+  }
+
+  // ====== Upscale batch run ======
+  let stopRequested = false;
+  els.stopBtn.addEventListener('click', () => {
+    stopRequested = true;
+    els.stopBtn.disabled = true;
+  });
+
+  async function runUpscaleBatch() {
+    running = true;
+    stopRequested = false;
+    els.runBtn.disabled = true;
+    els.stopBtn.disabled = false;
+    els.stopBtn.classList.remove('hidden');
+    // 실행 시점 설정을 고정 — 진행 중에 탭/옵션을 바꿔도 이번 배치에는 영향 없음
+    const resTarget = els.upscaleTarget.value;
+    const method = els.upscaleMethod.value;
+    const prompt = method === 'prompt' ? buildPrompt() : '';
+    const step = generalStep(prompt);
+    const items = [...state.upscaleQueue];
+    // 이번 실행의 결과를 묶어 ZIP으로 받을 수 있도록 묶음 ID 부여 (ts는 ZIP 파일명용)
+    const batch = { id: 'b' + Date.now(), ts: timestamp() };
+    state.lastBatchId = batch.id;
+    let ok = 0, failed = 0, topped = 0;
+    try {
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (stopRequested) break;
+        if (!state.upscaleQueue.includes(item)) continue;   // 진행 중 목록에서 제거된 항목
+        item.status = 'running';
+        item.error = '';
+        renderUpscaleQueue();
+        const head = `<span class="spinner"></span>일괄 업스케일 ${i + 1}/${items.length} — ${escapeHtml(item.name)}`;
+        setStatus(head, '');
+        try {
+          const out = await upscaleOne(item, resTarget, method, prompt, stage => setStatus(`${head} (${stage})`, ''));
+          if (out.interpolated) topped++;
+          addResult({ dataURL: out.dataURL, mimeType: out.mime, b64: out.b64, taskKey: 'upscale', srcName: item.name, batchId: batch.id, batchTs: batch.ts, history: withHistory(item, step) });
+          state.upscaleQueue = state.upscaleQueue.filter(q => q !== item);
+          ok++;
+        } catch (e) {
+          console.error(e);
+          item.status = 'error';
+          item.error = e.message || String(e);
+          failed++;
+        }
+        renderUpscaleQueue();
+      }
+      const left = state.upscaleQueue.filter(q => q.status === 'pending').length;
+      const summary = `일괄 업스케일 완료: 성공 ${ok}` +
+        (failed ? ` · 실패 ${failed} (목록에 남음, 썸네일에 마우스를 올리면 사유 표시)` : '') +
+        (stopRequested && left ? ` · 중지됨, ${left}장 대기` : '') +
+        (topped ? ` · ${topped}장은 API 출력이 타겟 미달이라 로컬 보간 확대` : '');
+      setStatus(summary, failed ? 'error' : 'success');
+    } finally {
+      running = false;
+      els.runBtn.disabled = false;
+      els.stopBtn.classList.add('hidden');
+    }
+  }
+
+  async function runTask() {
+    if (running) return;
+    const err = validateTask();
+    if (err) { setStatus(err, 'error'); return; }
+    if (state.currentTask === 'upscale' && state.upscaleQueue.length) return runUpscaleBatch();
+    if (state.currentTask === 'game') return runGame();
+
+    running = true;
+    els.runBtn.disabled = true;
+    setStatus('<span class="spinner"></span>모델 호출 중...', '');
+
+    try {
+      // 업스케일 단일 실행: 일괄 처리와 같은 경로(전용 업스케일 / 프롬프트 방식)
+      if (state.currentTask === 'upscale') {
+        const method = els.upscaleMethod.value;
+        const upPrompt = method === 'prompt' ? buildPrompt() : '';
+        const step = generalStep(upPrompt);
+        const out = await upscaleOne(state.currentImage, els.upscaleTarget.value, method, upPrompt,
+          stage => setStatus(`<span class="spinner"></span>모델 호출 중... (${stage})`, ''));
+        addResult({ dataURL: out.dataURL, mimeType: out.mime, b64: out.b64, taskKey: 'upscale', history: withHistory(state.currentImage, step) });
+        setStatus('완료' + out.note, 'success');
+        return;
+      }
+
+      let imgPayload = await preparePayloadImage();
+      const prompt = buildPrompt();
+      const step = generalStep(prompt);   // 보낸 시점의 입력값으로 이력 기록
+      const reqParts = [];
+      if (state.currentTask === 'reshape' && state.reshapeExtras.length) {
+        // 형태 변형 + 참고 이미지: 대상/참고를 라벨로 구분해 함께 전송
+        reqParts.push({ text: 'TARGET IMAGE — the image to modify:' });
+        reqParts.push({ inlineData: { mimeType: imgPayload.mimeType, data: imgPayload.data } });
+        state.reshapeExtras.forEach((ex, i) => {
+          reqParts.push({ text: `REFERENCE IMAGE ${i + 1}:` });
+          reqParts.push({ inlineData: { mimeType: ex.mimeType, data: ex.data } });
+        });
+      } else {
+        reqParts.push({ inlineData: { mimeType: imgPayload.mimeType, data: imgPayload.data } });
+      }
+      reqParts.push({ text: prompt });
+      const reqBody = { contents: [{ parts: reqParts }] };
+      // upscale / restore(해상도 키우기): imageSize 기본값 1K가 출력 상한(16:9 → 1376×768)이
+      // 되므로 타겟을 명시. 비율도 함께 보내 원본 프레이밍을 유지.
+      const resTarget = activeResTarget();
+      if (resTarget) {
+        reqBody.generationConfig = resGenerationConfig(resTarget, state.currentImage.width, state.currentImage.height);
+      }
+      let { dataURL, b64, mime } = await requestImage(reqBody);
+      let extraNote = '';
+      if (resTarget) {
+        ({ dataURL, b64, mime, note: extraNote } = await topUpToTarget({ dataURL, b64, mime }, resTarget));
+      }
+      addResult({ dataURL, mimeType: mime, b64, taskKey: state.currentTask, history: withHistory(state.currentImage, step) });
+      setStatus('완료' + extraNote, 'success');
+    } catch (e) {
+      console.error(e);
+      setStatus('실패: ' + (e.message || String(e)), 'error');
+    } finally {
+      running = false;
+      els.runBtn.disabled = false;
+    }
+  }
+
+  function setStatus(html, kind) {
+    els.runStatus.innerHTML = html;
+    els.runStatus.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  // ====== 프롬프트 이력 ======
+  // 결과마다 "그 이미지가 만들어지기까지의 단계" 목록(history)을 가짐.
+  // 결과를 "이 결과로 다음 작업"으로 넘겨 이어 작업하면: 입력 이미지의 이력 + 이번 단계.
+  // 단계 = { ts, label, user(직접 입력한 문구), summary(옵션 요약), prompt(실제 전송된 전체 프롬프트) }
+  function makeStep(taskKey, user, summary, prompt) {
+    return { ts: timestamp(), label: TASK_LABELS[taskKey] || taskKey, user: user || '', summary: summary || '', prompt: prompt || '' };
+  }
+  function optText(sel) {
+    return sel.options[sel.selectedIndex]?.text || sel.value;
+  }
+  // 일반 작업 탭의 현재 입력값으로 단계 생성 (보내는 시점에 호출)
+  function generalStep(prompt) {
+    const t = state.currentTask;
+    let user = '', summary = '';
+    if (t === 'upscale') {
+      summary = `${els.upscaleMethod.value === 'native' ? '전용 업스케일 (프롬프트 없음)' : '프롬프트 방식'} · ${els.upscaleTarget.value}`;
+    } else if (t === 'restore') {
+      summary = `저조도 보정 ${optText(els.restoreLowlight)} · 해상도 ${optText(els.restoreTarget)}`;
+    } else if (t === 'reshape') {
+      user = els.reshapePrompt.value.trim();
+      summary = state.reshapeExtras.length ? `참고 이미지 ${state.reshapeExtras.length}장` : '';
+    } else if (t === 'restyle') {
+      user = els.restylePrompt.value.trim();
+    } else if (t === 'erase') {
+      if (state.eraseMode === 'text') user = els.erasePrompt.value.trim();
+      else summary = '마스킹으로 영역 지정';
+    }
+    return makeStep(t, user, summary, prompt);
+  }
+  function withHistory(src, step) {
+    return [...((src && src.history) || []), step];
+  }
+  function copyText(text, btn) {
+    const done = () => {
+      const old = btn.textContent;
+      btn.textContent = '복사됨';
+      setTimeout(() => { btn.textContent = old; }, 1200);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, () => fallback());
+    } else fallback();
+    function fallback() {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch {}
+      ta.remove();
+    }
+  }
+  // 이력 목록(오래된 단계 → 최신 단계)을 그린 요소를 반환
+  function renderHistoryList(history) {
+    const ol = document.createElement('ol');
+    ol.className = 'hist-list';
+    history.forEach(st => {
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <div class="hist-head"><span class="label">${escapeHtml(st.label)}</span> · ${formatTs(st.ts)}${st.summary ? ' · ' + escapeHtml(st.summary) : ''}</div>
+        ${st.user
+          ? `<div class="hist-user">“${escapeHtml(st.user)}” <button data-act="copy-user" title="직접 입력한 문구 복사">복사</button></div>`
+          : '<div class="hint">(직접 입력한 문구 없음)</div>'}
+        ${st.prompt ? `<details><summary class="hint">전송된 전체 프롬프트</summary><pre class="hist-prompt"></pre>
+          <button data-act="copy-full">전체 프롬프트 복사</button></details>` : ''}
+      `;
+      if (st.prompt) li.querySelector('.hist-prompt').textContent = st.prompt;
+      li.querySelector('[data-act="copy-user"]')?.addEventListener('click', e => copyText(st.user, e.target));
+      li.querySelector('[data-act="copy-full"]')?.addEventListener('click', e => copyText(st.prompt, e.target));
+      ol.appendChild(li);
+    });
+    return ol;
+  }
+  // 대상 이미지 아래 이력 상자 (결과를 넘겨받은 경우에만 표시)
+  function renderTargetHistory() {
+    const h = (state.currentImage && state.currentImage.history) || [];
+    els.historyBox.classList.toggle('hidden', !h.length);
+    if (!h.length) return;
+    els.historySummary.textContent = `이 이미지의 프롬프트 이력 (${h.length}단계)`;
+    els.historyList.innerHTML = '';
+    els.historyList.appendChild(renderHistoryList(h));
+  }
+
+  // ====== Results stack ======
+  function timestamp() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  }
+  function addResult(r) {
+    const id = 'r' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const ts = timestamp();
+    const label = TASK_LABELS[r.taskKey] || r.taskKey;
+    state.results.unshift({ id, ts, label, ...r });
+    renderResults();
+  }
+  function batchResults(batchId) {
+    // 결과 이력은 최신 상단이므로 뒤집어서 처리 순서대로
+    return state.results.filter(r => r.batchId === batchId).reverse();
+  }
+  function renderResults() {
+    const lastCount = state.lastBatchId ? batchResults(state.lastBatchId).length : 0;
+    els.batchZipBtn.classList.toggle('hidden', !lastCount);
+    els.batchZipBtn.textContent = `최근 일괄 결과 ZIP (${lastCount}장)`;
+    if (state.results.length === 0) {
+      els.resultsContainer.innerHTML = '<div class="empty-state">아직 결과 없음.<br>좌측에서 작업을 실행하세요.</div>';
+      return;
+    }
+    els.resultsContainer.innerHTML = '';
+    for (const r of state.results) {
+      const card = document.createElement('div');
+      card.className = 'result-card';
+      card.innerHTML = `
+        <img src="${r.dataURL}" alt="결과 이미지" data-act="zoom"${r.pixel ? ' class="pixel checker"' : ''}>
+        <div class="meta"><span class="label">${r.label}</span><span data-src></span> · ${formatTs(r.ts)}<span data-dim></span></div>
+        <div class="card-history hidden" data-hist></div>
+        <div class="actions">
+          <button data-act="next"${r.pixel ? ' title="목표 px 축소본이 아니라 AI 원본 출력을 넘기고, 생성 당시 설정을 되살립니다"' : ''}>이 결과로 다음 작업</button>
+          <button data-act="download">다운로드${r.pixel ? ' (목표 px)' : ''}</button>
+          ${r.rawDataURL ? '<button data-act="raw" title="목표 px로 줄이기 전 나노 바나나 출력">AI 원본 다운로드</button>' : ''}
+          ${r.history && r.history.length ? `<button data-act="hist" title="이 결과가 만들어지기까지 쓰인 프롬프트">프롬프트 이력 (${r.history.length})</button>` : ''}
+          ${r.batchId ? `<button data-act="zip" title="같은 일괄 처리로 만든 결과를 ZIP 하나로 저장">묶음 ZIP (${batchResults(r.batchId).length}장)</button>` : ''}
+        </div>
+      `;
+      if (r.batchId) card.querySelector('[data-act="zip"]').addEventListener('click', () => downloadBatchZip(r.batchId));
+      if (r.history && r.history.length) {
+        const histEl = card.querySelector('[data-hist]');
+        card.querySelector('[data-act="hist"]').addEventListener('click', () => {
+          if (!histEl.firstChild) histEl.appendChild(renderHistoryList(r.history));   // 처음 열 때만 그림
+          histEl.classList.toggle('hidden');
+        });
+      }
+      if (r.rawDataURL) {
+        card.querySelector('[data-act="raw"]').addEventListener('click', () => {
+          const ext = r.rawMime === 'image/jpeg' ? 'jpg' : 'png';
+          triggerDownload(r.rawDataURL, `${r.label}_${r.srcName ? r.srcName + '_' : ''}${r.ts}_원본.${ext}`);
+        });
+      }
+      const imgEl = card.querySelector('[data-act="zoom"]');
+      const dimEl = card.querySelector('[data-dim]');
+      if (r.srcName) card.querySelector('[data-src]').textContent = ` · ${r.srcName}`;
+      const showDim = () => { dimEl.textContent = ` · ${imgEl.naturalWidth} × ${imgEl.naturalHeight}`; };
+      if (imgEl.complete && imgEl.naturalWidth) showDim(); else imgEl.addEventListener('load', showDim);
+      imgEl.addEventListener('click', () => showLightbox(r.dataURL, r.pixel));
+      card.querySelector('[data-act="download"]').addEventListener('click', () => downloadResult(r));
+      card.querySelector('[data-act="next"]').addEventListener('click', () => promoteToInput(r));
+      els.resultsContainer.appendChild(card);
+    }
+  }
+  function formatTs(ts) {
+    return `${ts.slice(0,4)}-${ts.slice(4,6)}-${ts.slice(6,8)} ${ts.slice(9,11)}:${ts.slice(11,13)}:${ts.slice(13,15)}`;
+  }
+  // 일괄 처리 결과는 원본 파일명을 넣어 구분 (예: 업스케일_boss01_20261105_143022.png)
+  function resultFileName(r) {
+    const ext = r.mimeType === 'image/jpeg' ? 'jpg' : r.mimeType === 'image/webp' ? 'webp' : 'png';
+    return `${r.label}_${r.srcName ? r.srcName + '_' : ''}${r.ts}.${ext}`;
+  }
+  function triggerDownload(href, fileName) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function downloadResult(r) {
+    triggerDownload(r.dataURL, resultFileName(r));
+  }
+  els.batchZipBtn.addEventListener('click', () => {
+    if (state.lastBatchId) downloadBatchZip(state.lastBatchId);
+  });
+  function downloadBatchZip(batchId) {
+    const items = batchResults(batchId);
+    if (!items.length) return;
+    const used = new Set();
+    const files = items.map(r => {
+      // 같은 원본을 두 번 넣은 경우 등 이름 충돌 시 _2, _3… 부여
+      let name = resultFileName(r);
+      for (let k = 2; used.has(name); k++) name = resultFileName(r).replace(/\.png$/, `_${k}.png`);
+      used.add(name);
+      return { name, bytes: b64ToBytes(r.b64) };
+    });
+    const url = URL.createObjectURL(makeZip(files));
+    triggerDownload(url, `${items[0].label}_일괄_${items[0].batchTs}.zip`);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  // ====== Minimal ZIP writer (무압축 STORE) ======
+  // PNG는 이미 압축돼 있어 재압축 이득이 거의 없으므로 STORE로 충분. 외부 라이브러리 없이 단일 파일 유지.
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function makeZip(files) {   // files: [{ name, bytes: Uint8Array }]
+    const enc = new TextEncoder();
+    const d = new Date();
+    const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const UTF8_FLAG = 0x0800;  // 한글 파일명을 UTF-8로 표기
+    const locals = [], centrals = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name);
+      const crc = crc32(f.bytes);
+      const size = f.bytes.length;
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true);
+      lh.setUint16(4, 20, true);
+      lh.setUint16(6, UTF8_FLAG, true);
+      lh.setUint16(8, 0, true);           // method: STORE
+      lh.setUint16(10, dosTime, true);
+      lh.setUint16(12, dosDate, true);
+      lh.setUint32(14, crc, true);
+      lh.setUint32(18, size, true);
+      lh.setUint32(22, size, true);
+      lh.setUint16(26, name.length, true);
+      lh.setUint16(28, 0, true);
+      locals.push(lh, name, f.bytes);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true);
+      ch.setUint16(4, 20, true);
+      ch.setUint16(6, 20, true);
+      ch.setUint16(8, UTF8_FLAG, true);
+      ch.setUint16(10, 0, true);
+      ch.setUint16(12, dosTime, true);
+      ch.setUint16(14, dosDate, true);
+      ch.setUint32(16, crc, true);
+      ch.setUint32(20, size, true);
+      ch.setUint32(24, size, true);
+      ch.setUint16(28, name.length, true);
+      ch.setUint32(42, offset, true);     // 나머지 필드(extra/comment/attr)는 0
+      centrals.push(ch, name);
+      offset += 30 + name.length + size;
+    }
+    const centralSize = centrals.reduce((s, c) => s + c.byteLength, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, centralSize, true);
+    end.setUint32(16, offset, true);
+    return new Blob([...locals, ...centrals, end], { type: 'application/zip' });
+  }
+  function promoteToInput(r) {
+    if (r.rawDataURL) {
+      // 게임 결과: 축소본이 아니라 원본 AI 출력을 넘김 (작은 도트를 모델에 보내면 결과가 망가짐) + 생성 당시 설정 복원
+      setCurrentImage({ data: r.rawB64, mimeType: r.rawMime, dataURL: r.rawDataURL, fromGame: true, history: r.history || [] });
+      if (r.gameCfg) applyGameCfg(r.gameCfg);
+    } else {
+      setCurrentImage({ data: r.b64, mimeType: r.mimeType, dataURL: r.dataURL, history: r.history || [] });
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ====== Lightbox ======
+  // pixel: 작은 도트 결과는 화면에 맞는 정수 배율로 키워 보여줌
+  function showLightbox(src, pixel) {
+    const box = document.createElement('div');
+    box.className = 'lightbox';
+    const img = document.createElement('img');
+    img.src = src;
+    if (pixel) {
+      img.className = 'pixel checker';
+      img.onload = () => {
+        const k = Math.max(1, Math.floor(Math.min(window.innerWidth * 0.9 / img.naturalWidth, window.innerHeight * 0.9 / img.naturalHeight)));
+        img.style.width = img.naturalWidth * k + 'px';
+        img.style.height = img.naturalHeight * k + 'px';
+      };
+    }
+    box.appendChild(img);
+    box.addEventListener('click', () => box.remove());
+    document.body.appendChild(box);
+  }
+
+})();
+</script>
+</body>
+</html>
