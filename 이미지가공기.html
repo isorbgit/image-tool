@@ -316,10 +316,14 @@
     width: 34px; height: 26px; padding: 0;
     border: 1px solid var(--border); background: none; cursor: pointer;
   }
+  /* 내부 크기(width/height 속성)는 목표 해상도 비율에 맞춰 JS가 바꿈. 화면에서는 비율 그대로 512px 상자 안에 들어가게 */
   .draw-canvas {
-    width: 100%; max-width: 512px; aspect-ratio: 1; background: #fff;
+    width: auto; height: auto; max-width: 100%; max-height: 512px; align-self: flex-start; background: #fff;
     border: 1px solid var(--border); border-radius: 4px; cursor: crosshair; touch-action: none;
   }
+  .cam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 14px; }
+  .cam-grid .option-row label { width: 62px; flex-shrink: 0; }
+  .cam-grid select, .cam-grid input[type="text"] { flex: 1; min-width: 0; }
   .pixel { image-rendering: pixelated; }
   .checker, .result-card img.checker, .lightbox img.checker {
     background-color: #2a2a2e;
@@ -572,6 +576,36 @@
         </div>
         <div class="hint" id="game-layout-info"></div>
 
+        <div class="section-title" style="margin:0;">6. 촬영 연출 (카메라)</div>
+        <div class="option-row">
+          <label><input type="checkbox" id="cam-on"> 특정 카메라로 찍은 장면처럼 (원근·왜곡·잘림을 과감하게)</label>
+        </div>
+        <div id="cam-opts" class="sub-opts hidden">
+          <div class="option-row" style="flex-wrap:wrap;">
+            <label class="hint">빠른 설정:</label>
+            <button class="preset-chip" data-cam-preset="closeWide">근접 광각 왜곡</button>
+            <button class="preset-chip" data-cam-preset="fisheye">어안 액션캠</button>
+            <button class="preset-chip" data-cam-preset="lowHero">로우앵글 영웅샷</button>
+            <button class="preset-chip" data-cam-preset="tele">망원 압축</button>
+          </div>
+          <div class="cam-grid">
+            <div class="option-row"><label>카메라</label><select id="cam-body"></select></div>
+            <div class="option-row"><label>렌즈·화각</label><select id="cam-lens"></select></div>
+            <div class="option-row"><label>촬영 거리</label><select id="cam-dist"></select></div>
+            <div class="option-row"><label>앵글</label><select id="cam-angle"></select></div>
+            <div class="option-row"><label>프레이밍</label><select id="cam-framing"></select></div>
+            <div class="option-row"><label>원근 과장</label><select id="cam-exag"></select></div>
+            <div class="option-row"><label>조리개</label><select id="cam-aperture"></select></div>
+            <div class="option-row"><label>셔터</label><select id="cam-shutter"></select></div>
+            <div class="option-row"><label>노출</label><select id="cam-ev"></select></div>
+          </div>
+          <div class="option-row">
+            <label>렌즈 앞 부위</label>
+            <input type="text" id="cam-focus" placeholder="예: 카메라 쪽으로 내민 주먹 / 칼끝 / 얼굴 (비우면 지정 안 함)" style="flex:1;">
+          </div>
+          <div class="hint" id="cam-summary"></div>
+        </div>
+
         <div class="section-title" style="margin:0;">자유 프롬프트 <span style="text-transform:none;">(위 항목과 충돌하면 항목이 우선)</span></div>
         <textarea id="game-prompt" placeholder="예: 붉은 망토를 두른 중세 병사, 창을 들고 있음&#10;(수정 대상이 있을 때) 투구 색만 빨강으로"></textarea>
 
@@ -582,7 +616,7 @@
           <input type="file" id="game-attach-input" accept="image/*" multiple hidden>
         </div>
 
-        <div class="section-title" style="margin:0;">드로잉</div>
+        <div class="section-title" style="margin:0;">드로잉 <span id="draw-ratio-info" style="text-transform:none;"></span></div>
         <div class="draw-tools">
           <div class="mode-toggle" id="draw-tool">
             <button data-tool="pen" class="active" title="단축키 B">선 긋기 (B)</button>
@@ -1139,6 +1173,87 @@
     left: { face: 'facing LEFT — left side profile view', motion: 'directed to the LEFT side of the image' },
     right: { face: 'facing RIGHT — right side profile view', motion: 'directed to the RIGHT side of the image' },
   };
+  // ---- 6. 촬영 연출 (카메라) — [id, 화면 표기, 프롬프트 문구] ----
+  const CAM = {
+    body: [
+      ['film35', '35mm 필름 SLR', 'a 35mm film SLR camera on color negative film (organic film color, gentle highlight roll-off)'],
+      ['medium', '중형 필름', 'a medium-format film camera (very smooth tonality, rich mid-tones)'],
+      ['disposable', '일회용 필름카메라 (플래시)', 'a cheap disposable film camera with its direct on-camera flash fired (harsh frontal flash, hard dark shadows behind the subject, slight corner vignetting, candid snapshot feel)'],
+      ['instant', '인스턴트 (폴라로이드)', 'an instant Polaroid-style camera (soft contrast, faded colors, slightly washed-out highlights)'],
+      ['dslr', 'DSLR', 'a full-frame digital SLR (clean, sharp, accurate color)'],
+      ['mirrorless', '미러리스', 'a modern full-frame mirrorless camera (very clean and crisp, wide dynamic range)'],
+      ['phone', '스마트폰', 'a smartphone camera (deep focus, punchy computational HDR look)'],
+      ['action', '액션캠', 'a tiny action camera strapped close to the action (rugged, everything in focus, strong barrel distortion)'],
+    ],
+    lens: [
+      ['8', '어안 8mm · 화각 약 180°', 'an 8mm fisheye lens with about 180° field of view: extreme barrel distortion, straight lines bow strongly outward, the center bulges toward the viewer'],
+      ['14', '초광각 14mm · 약 114°', 'a 14mm ultra-wide lens (about 114° diagonal field of view): violent perspective — whatever is nearest the lens becomes enormous and the rest shrinks rapidly with distance, lines near the frame edges stretch outward'],
+      ['24', '광각 24mm · 약 84°', 'a 24mm wide-angle lens (about 84° field of view): clearly exaggerated perspective, near parts look noticeably larger than far parts'],
+      ['35', '35mm · 약 63°', 'a 35mm lens (about 63° field of view): mildly wide, natural but lively perspective'],
+      ['50', '표준 50mm · 약 47°', 'a 50mm standard lens (about 47° field of view): perspective close to human eyesight'],
+      ['85', '준망원 85mm · 약 29°', 'an 85mm short telephoto lens (about 29° field of view): flattering, slightly flattened perspective'],
+      ['200', '망원 200mm · 약 12°', 'a 200mm telephoto lens (about 12° field of view): strongly compressed perspective, near and far parts look almost the same size, background appears stacked right behind the subject'],
+      ['400', '초망원 400mm · 약 6°', 'a 400mm super-telephoto lens (about 6° field of view): extreme compression, the scene looks flat like layered cutouts'],
+    ],
+    dist: [
+      ['macro', '초근접 (렌즈 앞 20~40cm)', 'extremely close: the nearest part of the subject is only about 20–40 cm from the lens'],
+      ['close', '근접 (약 1m)', 'close: about 1 m from the subject'],
+      ['mid', '중간 (2~4m)', 'medium distance: about 2–4 m from the subject'],
+      ['far', '원거리 (10m 이상)', 'far: 10 m or more from the subject'],
+    ],
+    angle: [
+      ['eye', '아이레벨', 'eye level'],
+      ['low', '로우앵글 (올려다봄)', 'low angle, the camera below the subject looking up at it (subject looks towering and powerful)'],
+      ['worm', '웜즈아이 (바로 아래)', "worm's-eye view, camera almost on the ground pointing steeply upward"],
+      ['high', '하이앵글 (내려다봄)', 'high angle, the camera above the subject looking down at it'],
+      ['bird', '버즈아이 (바로 위)', "bird's-eye view, camera directly overhead looking straight down"],
+      ['dutch', '더치앵글 (기울임)', 'Dutch angle: the camera is rolled about 20–30°, so the horizon and verticals are tilted'],
+    ],
+    framing: [
+      ['auto', '자동 (거리·화각대로)', null],
+      ['xcu', '익스트림 클로즈업 (한 부위)', 'extreme close-up on a single part, which overflows the frame'],
+      ['cu', '클로즈업 (얼굴·손 등)', 'close-up: the head (or the key part) fills most of the frame'],
+      ['bust', '바스트 샷 (가슴 위)', 'bust shot: from the chest up'],
+      ['knee', '니 샷 (무릎 위)', 'knee shot: from the knees up'],
+      ['full', '전신', 'full shot: the whole body just fits in the frame'],
+      ['long', '롱 샷 (주변 포함)', 'long shot: the subject is small within a wide view of its surroundings'],
+    ],
+    exag: [
+      ['natural', '자연스럽게', 'Keep the optical effects realistic and moderate.'],
+      ['bold', '과감하게', 'Push the perspective and foreshortening boldly, like a dynamic manga/anime panel — the size difference between near and far parts must be obvious at a glance.'],
+      ['extreme', '극단적으로', 'Push the perspective and foreshortening to the extreme: the nearest part should be many times larger than the rest of the body, deliberately distorted and dramatic. This distortion is the main point of the image — do not tone it down or normalize the proportions.'],
+    ],
+    aperture: [
+      ['1.4', 'f/1.4 (아주 얕은 심도)', 'f/1.4 — razor-thin depth of field, everything off the focal plane is strongly defocused'],
+      ['2.8', 'f/2.8 (얕은 심도)', 'f/2.8 — shallow depth of field, background clearly defocused'],
+      ['5.6', 'f/5.6 (보통)', 'f/5.6 — moderate depth of field'],
+      ['11', 'f/11 (깊은 심도)', 'f/11 — deep depth of field, almost everything sharp'],
+      ['16', 'f/16 (팬포커스)', 'f/16 — pan focus, everything from nearest to farthest is sharp'],
+    ],
+    shutter: [
+      ['4000', '1/4000 (동작 정지)', '1/4000 s — motion frozen crisply in mid-action'],
+      ['250', '1/250 (일반)', '1/250 s — normal, sharp'],
+      ['30', '1/30 (약간 흐름)', '1/30 s — fast-moving parts smear slightly in the direction of motion'],
+      ['2', '1/2 (긴 흐름)', '1/2 s — fast-moving parts leave long streaks along their path'],
+    ],
+    ev: [
+      ['-2', '-2EV (어둡게)', 'underexposed by 2 stops: dark and moody, crushed shadows, only the brightest parts read clearly'],
+      ['-1', '-1EV', 'underexposed by 1 stop: slightly dark, deeper shadows'],
+      ['0', '적정 (0EV)', 'correct exposure'],
+      ['1', '+1EV', 'overexposed by 1 stop: bright and airy, lifted shadows'],
+      ['2', '+2EV (밝게)', 'overexposed by 2 stops: blown-out highlights, washed-out bright look'],
+    ],
+  };
+  const CAM_DEFAULT = { on: false, body: 'mirrorless', lens: '24', dist: 'close', angle: 'eye', framing: 'auto', exag: 'bold', aperture: '5.6', shutter: '250', ev: '0', focus: '' };
+  const CAM_PRESETS = {
+    closeWide: { body: 'mirrorless', lens: '14', dist: 'macro', angle: 'eye', framing: 'auto', exag: 'extreme', aperture: '5.6', shutter: '250', ev: '0' },
+    fisheye: { body: 'action', lens: '8', dist: 'macro', angle: 'eye', framing: 'auto', exag: 'extreme', aperture: '16', shutter: '250', ev: '0' },
+    lowHero: { body: 'dslr', lens: '24', dist: 'close', angle: 'worm', framing: 'full', exag: 'bold', aperture: '5.6', shutter: '250', ev: '0' },
+    tele: { body: 'dslr', lens: '200', dist: 'far', angle: 'eye', framing: 'knee', exag: 'natural', aperture: '2.8', shutter: '250', ev: '0' },
+  };
+  const CAM_KEY = 'nb_game_camera';
+  const camItem = (k, id) => CAM[k].find(x => x[0] === id) || CAM[k][0];
+
   const GAME_SYSTEM_KEY = 'nb_game_system';
   const GAME_PRESET_KEY = 'nb_game_size_presets';
   const GAME_PRESET_MAX = 12;
@@ -1153,7 +1268,9 @@
     attachCount: $('game-attach-count'), attachList: $('game-attach-list'), attachZone: $('game-attach-add-zone'), attachInput: $('game-attach-input'),
     drawTool: $('draw-tool'), drawSize: $('draw-size'), drawSizeLabel: $('draw-size-label'), drawFill: $('draw-fill-color'),
     drawUndo: $('draw-undo'), drawRedo: $('draw-redo'), drawClear: $('draw-clear'), drawCanvas: $('draw-canvas'),
-    drawRefine: $('draw-refine'), drawUse: $('draw-use'), drawStatus: $('draw-status'),
+    drawRefine: $('draw-refine'), drawUse: $('draw-use'), drawStatus: $('draw-status'), drawRatioInfo: $('draw-ratio-info'),
+    camOn: $('cam-on'), camOpts: $('cam-opts'), camFocus: $('cam-focus'), camSummary: $('cam-summary'),
+    cam: Object.fromEntries(Object.keys(CAM).map(k => [k, $('cam-' + k)])),
   };
 
   function gameSys() {
@@ -1203,6 +1320,7 @@
     g.w.max = s.w; g.h.max = s.h;
     renderResCanvas();
     renderGameLayoutInfo();
+    resizeDrawCanvas();
   }
   function setGameSizeCentered(w, h) {
     const s = gameSys();
@@ -1369,6 +1487,66 @@
       : `요청 비율 ${grid.ar} · 최종 ${w}×${h}px`;
   }
 
+  // ---- 6. 촬영 연출 (카메라) ----
+  Object.entries(g.cam).forEach(([k, sel]) => {
+    CAM[k].forEach(([id, ko]) => {
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = ko;
+      sel.appendChild(o);
+    });
+  });
+  function readCam() {
+    const c = { on: g.camOn.checked, focus: g.camFocus.value.trim() };
+    for (const k in g.cam) c[k] = g.cam[k].value;
+    return c;
+  }
+  function setCam(c) {
+    c = { ...CAM_DEFAULT, ...c };
+    g.camOn.checked = !!c.on;
+    for (const k in g.cam) g.cam[k].value = camItem(k, c[k])[0];
+    g.camFocus.value = c.focus || '';
+    renderCam();
+  }
+  function camSummaryKo(c) {
+    const lens = camItem('lens', c.lens)[1].split(' · ')[0];
+    const parts = [camItem('body', c.body)[1], lens, camItem('dist', c.dist)[1].split(' (')[0], camItem('angle', c.angle)[1].split(' (')[0]];
+    if (c.framing !== 'auto') parts.push(camItem('framing', c.framing)[1].split(' (')[0]);
+    parts.push(`f/${c.aperture}`, `1/${c.shutter}s`, c.ev === '0' ? '0EV' : `${c.ev > 0 ? '+' : ''}${c.ev}EV`, `원근 ${camItem('exag', c.exag)[1]}`);
+    if (c.focus) parts.push(`렌즈 앞: ${c.focus}`);
+    return parts.join(' · ');
+  }
+  function renderCam() {
+    const c = readCam();
+    g.camOpts.classList.toggle('hidden', !c.on);
+    g.camSummary.textContent = camSummaryKo(c);
+    try { localStorage.setItem(CAM_KEY, JSON.stringify(c)); } catch {}
+  }
+  g.camOn.addEventListener('change', renderCam);
+  Object.values(g.cam).forEach(sel => sel.addEventListener('change', renderCam));
+  g.camFocus.addEventListener('input', renderCam);
+  g.camOpts.addEventListener('click', e => {
+    const b = e.target.closest('[data-cam-preset]');
+    if (b) setCam({ ...readCam(), ...CAM_PRESETS[b.dataset.camPreset] });
+  });
+  try { setCam(JSON.parse(localStorage.getItem(CAM_KEY) || '{}')); } catch { setCam({}); }
+
+  // 프롬프트용 카메라 블록 (켜져 있을 때만)
+  function camPrompt(c, sheet) {
+    const t = k => camItem(k, c[k])[2];
+    const L = [];
+    L.push(`CAMERA & SHOT (MANDATORY — a deliberate cinematographic choice; render it literally and do NOT fall back to a neutral, centered, fully-visible catalogue view of the subject):`);
+    L.push(`Depict the subject exactly as if it were photographed with ${t('body')}, through ${t('lens')}.`);
+    L.push(`Camera-to-subject distance: ${t('dist')}. Camera angle: ${t('angle')}.` + (c.framing !== 'auto' ? ` Framing: ${t('framing')}.` : ' Framing follows naturally from that lens and distance.'));
+    if (c.focus) L.push(`The part nearest the lens (and in sharpest focus) is: ${c.focus}. It is thrust toward the camera, so it appears much larger than the rest and dominates the frame; the rest of the body recedes behind it with strong foreshortening.`);
+    L.push(`Aperture ${t('aperture')}. Shutter ${t('shutter')}. Exposure: ${t('ev')}.`);
+    L.push(t('exag'));
+    L.push(`Real optics apply: perspective, foreshortening, lens distortion and cropping at the frame edges come from this camera position and lens. Parts of the subject may be cut off by the frame when the shot demands it.`);
+    L.push(`Render all of this INSIDE the pixel-art rules above: keep the perspective, foreshortening, cropping and distortion fully; express the film/sensor character, depth of field, motion and exposure through color, contrast and amount of detail (out-of-focus areas = simpler, flatter, lower-contrast pixel shapes; motion = pixel smears), never through soft blur, noise or grain that breaks the pixel grid.`);
+    if (sheet) L.push(`Use the same camera setup in every cell.`);
+    return L.join(' ');
+  }
+
   // ---- 첨부 파일 (대상 이미지·첨부·드로잉 합쳐 최대 14장) ----
   function drawCount() {
     return state.drawDirty && g.drawUse.checked ? 1 : 0;
@@ -1448,12 +1626,42 @@
     drawUndoStack.push(snap);
     if (drawUndoStack.length > DRAW_HISTORY_MAX) drawUndoStack.shift();
     drawRedoStack.length = 0;
+    drawFitBase = null;
     renderDrawHistoryBtns();
   }
+  // 크기가 다른 스냅샷(비율을 바꾸기 전 것)은 찌그러뜨리지 않고 가운데에 맞춰 넣음
+  function paintFitted(imgData) {
+    if (imgData.width === dc.width && imgData.height === dc.height) { dctx.putImageData(imgData, 0, 0); return; }
+    const t = document.createElement('canvas');
+    t.width = imgData.width; t.height = imgData.height;
+    t.getContext('2d').putImageData(imgData, 0, 0);
+    const k = Math.min(dc.width / t.width, dc.height / t.height);
+    const w = t.width * k, h = t.height * k;
+    drawFillWhite();
+    dctx.imageSmoothingQuality = 'high';
+    dctx.drawImage(t, (dc.width - w) / 2, (dc.height - h) / 2, w, h);
+  }
   function restoreDraw(snap) {
-    dctx.putImageData(snap.img, 0, 0);
+    paintFitted(snap.img);
+    drawFitBase = null;
     setDrawDirty(snap.dirty);
     renderDrawHistoryBtns();
+  }
+
+  // 드로잉 캔버스 비율 = 목표 해상도(시트면 칸 하나) 비율. 긴 변 512px, 짧은 변은 최소 64px(8:1까지).
+  // 이미 그린 것은 찌그러뜨리지 않고 새 캔버스 가운데에 맞춰 넣음. 드래그로 비율을 연달아 바꿔도 화질이 깎이지 않게
+  // 마지막으로 직접 그린 상태(drawFitBase)에서 매번 다시 맞춤.
+  const DRAW_LONG = 512, DRAW_MIN_SHORT = 64;
+  let drawFitBase = null;
+  function resizeDrawCanvas() {
+    const { w, h } = state.game.rect;
+    const W = w >= h ? DRAW_LONG : Math.max(DRAW_MIN_SHORT, Math.round(DRAW_LONG * w / h));
+    const H = w >= h ? Math.max(DRAW_MIN_SHORT, Math.round(DRAW_LONG * h / w)) : DRAW_LONG;
+    g.drawRatioInfo.textContent = `(목표 ${w}×${h} 비율 · 캔버스 ${W}×${H})`;
+    if (dc.width === W && dc.height === H) return;
+    if (state.drawDirty && !drawFitBase) drawFitBase = snapDraw();
+    dc.width = W; dc.height = H;   // 크기를 바꾸면 내용이 지워짐
+    if (drawFitBase) paintFitted(drawFitBase.img); else drawFillWhite();
   }
   function drawUndo() {
     const prev = drawUndoStack.pop();
@@ -1608,7 +1816,7 @@
       const png = dc.toDataURL('image/png').split(',')[1];
       const out = await requestImage({
         contents: [{ parts: [{ inlineData: { mimeType: 'image/png', data: png } }, { text: REFINE_PROMPT }] }],
-        generationConfig: { imageConfig: { aspectRatio: '1:1' } },
+        generationConfig: { imageConfig: { aspectRatio: nearestAspectRatio(dc.width, dc.height, GAME_AR) } },
       });
       const im = await loadImage(out.dataURL);
       pushDrawUndo();
@@ -1636,6 +1844,7 @@
       dir: state.game.dir, frames: state.game.frames, variants: state.game.variants,
       motion: g.motion.value.trim(),
       transparent: g.transparent.checked, palette: g.palette.checked,
+      camera: readCam(),
       prompt: g.prompt.value.trim(),
     };
   }
@@ -1652,6 +1861,8 @@
     L.push(`TARGET SIZE (MANDATORY): ${sheet ? 'Each cell' : 'The asset'} will be shown at exactly ${cfg.w}x${cfg.h} pixels on that ${s.w}x${s.h} screen. ` +
       `Design at that pixel density: imagine a ${cfg.w}x${cfg.h} pixel grid scaled up to fill ${sheet ? 'each cell' : 'the canvas'}, and draw with large, uniform, square pixel blocks that follow that grid. ` +
       `No anti-aliasing, no blur, no soft gradients, no detail finer than one grid pixel.`);
+    const cam = cfg.camera && cfg.camera.on ? cfg.camera : null;
+    if (cam) L.push(camPrompt(cam, sheet));
     if (cfg.layout === 'anim') {
       const d = GAME_DIR[cfg.dir];
       L.push(`LAYOUT — ANIMATION SPRITE SHEET (MANDATORY): Create a COMPLETELY NEW image on a blank canvas: a player-character animation sprite sheet of EXACTLY ${cfg.n} frames in a grid of ${r} row(s) x ${c} column(s). ` +
@@ -1664,7 +1875,9 @@
         `All cells are equal in size and fill the canvas edge to edge. Each variation is a distinct in-game sprite (vary the outfit, armor, colors, weapons or equipment) while keeping the same body proportions, the same facing direction and the same pose, drawn at the same scale, centered in its cell, never crossing into a neighboring cell. ` +
         `Exactly ${cfg.n} sprites — no empty or merged cells.`);
     } else if (!refs.editBase) {
-      L.push(`LAYOUT: exactly ONE subject, centered, the whole subject visible (full body for characters), filling about 85% of the canvas with an even margin.`);
+      L.push(cam
+        ? `LAYOUT: exactly ONE subject, composed purely by the CAMERA & SHOT rules above — it does NOT need to be centered, fully visible or evenly framed.`
+        : `LAYOUT: exactly ONE subject, centered, the whole subject visible (full body for characters), filling about 85% of the canvas with an even margin.`);
     }
     L.push(cfg.transparent
       ? `BACKGROUND: fully transparent. Only the subject${sheet ? 's' : ''} may have opaque pixels — no ground, no cast-shadow plate, no scenery, no backdrop color, no cell borders.`
@@ -1673,7 +1886,7 @@
       L.push(`ATTACHMENT images are references: use them for the subject's design, costume, colors and identity, but convert everything fully to the target system's pixel-art rules above. Do NOT copy their background, composition, resolution or rendering style.`);
     }
     if (refs.sketch) {
-      L.push(`The DESIGN SKETCH is the user's own drawing: follow its silhouette, shapes, pose and composition closely as the primary design source; its fill colors indicate the intended colors. Turn it into finished pixel art — do not keep the sketchy lines.`);
+      L.push(`The DESIGN SKETCH is the user's own drawing: follow its silhouette, shapes, pose and composition closely as the primary design source; its fill colors indicate the intended colors. Any exaggerated perspective, foreshortening, close-up cropping or distorted proportions in the sketch are INTENTIONAL — keep them at full strength; do not normalize them, zoom out, or re-fit the subject into the frame. Turn it into finished pixel art — do not keep the sketchy lines.`);
     }
     if (!cfg.prompt && !refs.attach && !refs.sketch && !refs.editBase) {
       L.push(`SUBJECT: a generic character suitable for this system.`);
@@ -1862,6 +2075,7 @@
       const imgKo = [refs.editBase && '수정 대상', refs.attach && `첨부 ${refs.attach}`, refs.sketch && '드로잉'].filter(Boolean).join('·');
       const step = makeStep('game', cfg.prompt,
         `${s.name} · ${cfg.w}×${cfg.h} · ${layoutKo}` + (cfg.transparent ? ' · 투명' : '') + (cfg.palette ? ' · 팔레트 제한' : '') +
+        (cfg.camera.on ? ` · 카메라: ${camSummaryKo(cfg.camera)}` : '') +
         (imgKo ? ` · 이미지: ${imgKo}` : ''), promptText);
       const raw = await requestInteraction({
         model: MODEL_ID,
@@ -1907,6 +2121,7 @@
     setGameFrames(cfg.frames);
     setGameVariants(cfg.variants);
     g.motion.value = cfg.motion || '';
+    setCam(cfg.camera || { ...readCam(), on: false });   // 카메라 기능 이전 결과는 카메라만 끔
     setGameLayout(cfg.layout);
     setGameSizeCentered(cfg.w, cfg.h);
   }
