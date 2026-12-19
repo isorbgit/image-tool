@@ -333,6 +333,44 @@
     background-size: 16px 16px; background-position: 0 0, 8px 8px;
   }
 
+  /* 컷신·캐릭터 메이커 공용 패널: 모드별 섹션 (display:contents라 패널의 gap 간격이 그대로 적용됨) */
+  .mode-sec { display: contents; }
+  /* 캐릭터 메이커: 자세 레퍼런스 · 그림체 고정 */
+  .pose-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pose-item {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 4px; width: 84px; background: var(--bg-3); border: 2px solid var(--border);
+    border-radius: 6px; cursor: pointer; font-size: 11px; color: var(--text-dim); text-align: center; line-height: 1.25;
+  }
+  .pose-item canvas { width: 60px; height: 96px; background: #fff; border-radius: 3px; }
+  .pose-item.active { border-color: var(--accent, #f5c518); color: var(--text); }
+  .pose-item.none-item { justify-content: center; min-height: 118px; }
+  .style-item.off img { opacity: 0.3; filter: grayscale(1); }
+  /* 8. 복장 레퍼런스: 이미지마다 이름·메모 */
+  .ref-cards { display: flex; flex-direction: column; gap: 6px; }
+  .ref-card { display: flex; gap: 8px; align-items: flex-start; padding: 6px; background: var(--bg-3); border: 1px solid var(--border); border-radius: 6px; position: relative; }
+  .ref-card.off { opacity: 0.5; }
+  .ref-card img { width: 84px; height: 84px; object-fit: contain; background: #0a0a0a; border-radius: 4px; cursor: pointer; flex-shrink: 0; }
+  .ref-card .ref-fields { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .ref-card .ref-fields textarea { min-height: 52px; }
+  .ref-card .remove-x { position: absolute; top: -6px; right: -6px; }
+  /* 결과 카드: 목표 px / AI 원본 탭 */
+  .result-tabs { display: flex; gap: 0; padding: 6px 10px 0; }
+  .result-tabs button { font-size: 11px; border-radius: 0; padding: 4px 10px; }
+  .result-tabs button:first-child { border-radius: 4px 0 0 4px; }
+  .result-tabs button:last-child { border-radius: 0 4px 4px 0; }
+  .result-tabs button.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  /* 9. 얼굴 부품 */
+  .face-cat { display: flex; gap: 8px; align-items: flex-start; }
+  .face-cat > .cat-label { width: 70px; flex-shrink: 0; padding-top: 6px; font-size: 12px; color: var(--text-dim); }
+  .face-cat .pose-item { position: relative; }
+  .face-cat .pose-item img { width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: 3px; }
+  .face-cat .pose-item .remove-x { position: absolute; top: -6px; right: -6px; }
+  .face-cat .none-item { min-height: 0; height: 88px; }
+  .draw-wrap { position: relative; align-self: flex-start; max-width: 100%; line-height: 0; }
+  .draw-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .style-item img { cursor: pointer; }
+
   .hidden { display: none !important; }
 
   /* Lightbox */
@@ -364,7 +402,7 @@
       <div><strong>이미지를 끌어다 놓거나 클릭해서 선택</strong></div>
       <div class="hint" style="margin-top:6px;">PNG / JPG / WebP</div>
       <div class="hint">업스케일링 탭에서 여러 장을 올리면 일괄 처리 목록에 추가됩니다</div>
-      <div class="hint">게임 그래픽 작업에서는 첫 장이 대상 이미지(첨부 1), 나머지는 첨부로 들어갑니다 · 대상 이미지 없이도 실행 가능</div>
+      <div class="hint">컷신·캐릭터 메이커에서는 첫 장이 대상 이미지(첨부 1), 나머지는 첨부로 들어갑니다 · 대상 이미지 없이도 실행 가능</div>
       <input type="file" id="file-input" accept="image/*" multiple hidden>
     </div>
 
@@ -390,11 +428,13 @@
       <div class="section-title">작업 영역</div>
       <div class="mode-toggle mode-switch" id="mode-switch">
         <button data-mode="general" class="active">일반 작업</button>
-        <button data-mode="game">게임 그래픽 작업</button>
+        <button data-mode="game">컷신 메이커</button>
+        <button data-mode="char">캐릭터 메이커</button>
+        <button data-mode="dress">캐릭터 커스텀</button>
       </div>
     </div>
 
-    <!-- Task selection (일반 작업 모드 전용 — 게임 그래픽 작업은 탭 없이 단일 화면) -->
+    <!-- Task selection (일반 작업 모드 전용 — 컷신·캐릭터 메이커는 탭 없이 단일 화면) -->
     <div id="task-select-area">
       <div class="section-title">작업 선택</div>
       <div class="task-tabs" id="task-tabs-general">
@@ -525,10 +565,34 @@
         </div>
         <div class="hint">여러 장은 같은 프롬프트로 한 장씩 차례로 요청합니다(장마다 결과가 다름). 중지하면 진행 중인 장까지만 받습니다.</div>
       </div>
-      <!-- game: 게임 그래픽 작업 (2026-12-11 개편 — 항목 기반 자동 프롬프트) -->
+      <!-- game: 컷신 메이커 / 캐릭터 메이커 공용 패널 (2026-12-18 — mode-sec[data-only]로 모드별 섹션 전환) -->
       <div class="option-panel hidden" data-panel="game">
-        <div class="hint">항목을 고르면 프롬프트가 자동으로 짜입니다. 위 "대상 이미지"는 첫 번째 첨부로 함께 전송되며, 게임 결과를 "이 결과로 다음 작업"으로 넘겨받은 경우에는 <b>수정 대상</b>이 됩니다(자유 프롬프트에 고칠 부분만 쓰면 됨).</div>
+        <div class="mode-sec" data-only="dress">
+        <div class="hint">캐릭터 커스텀 (옷 갈아입히기): 위 <b>대상 이미지</b>를 베이스 캐릭터로 두고, 아래 8. 복장 레퍼런스의 켜진 복장을 입힙니다. 얼굴·헤어·체형·포즈·그림체·배경은 베이스 그대로 유지하고 옷과 장비만 바꿉니다. 복장 라이브러리는 캐릭터 메이커와 같습니다.</div>
+        <div class="option-row">
+          <label>입히는 방식:</label>
+          <select id="dress-each">
+            <option value="each">켜진 복장을 하나씩 따로 입혀 보기 (복장 수만큼 결과)</option>
+            <option value="all">켜진 복장을 모두 합쳐 한 벌로 입히기 (결과 1장)</option>
+          </select>
+        </div>
+        <div class="option-row">
+          <label>해상도:</label>
+          <select id="dress-size">
+            <option value="1K">1K</option>
+            <option value="2K" selected>2K</option>
+            <option value="4K">4K</option>
+          </select>
+          <label><input type="checkbox" id="dress-keep-pixel" checked> 베이스가 도트 그림이면 같은 도트 밀도 유지</label>
+          <span class="hint" id="dress-info"></span>
+        </div>
+        </div>
+        <div class="mode-sec" data-only="game char">
+        <div class="hint">항목을 고르면 프롬프트가 자동으로 짜입니다. 위 "대상 이미지"는 첫 번째 첨부로 함께 전송되며, 도트 결과를 "이 결과로 다음 작업"으로 넘겨받은 경우에는 <b>수정 대상</b>이 됩니다(자유 프롬프트에 고칠 부분만 쓰면 됨).</div>
+        </div>
+        <div class="hint mode-sec" data-only="char"><div>캐릭터 메이커: 서 있는 캐릭터 한 명을 만듭니다. 1~5 설정은 컷신 메이커와 같은 값을 공유합니다.</div></div>
 
+        <div class="mode-sec" data-only="game char">
         <div class="section-title" style="margin:0;">1. 그래픽 시스템</div>
         <div class="option-row">
           <select id="game-system"></select>
@@ -601,7 +665,92 @@
           </div>
         </div>
         <div class="hint" id="game-layout-info"></div>
+        </div>
 
+        <!-- 캐릭터 메이커 전용 -->
+        <div class="mode-sec" data-only="char">
+        <div class="option-row">
+          <label>구도:</label>
+          <select id="char-framing">
+            <option value="full">전신 (스프라이트)</option>
+            <option value="bust">상반신 포트레이트 (대화창 얼굴 그림)</option>
+            <option value="face">얼굴 클로즈업</option>
+          </select>
+          <span class="hint" id="char-framing-info"></span>
+        </div>
+
+        <div class="section-title" style="margin:0;">6. 자세 레퍼런스 <span style="text-transform:none;">(뼈대 그림이 함께 전송됨 · 빨강 = 캐릭터의 오른쪽, 파랑 = 왼쪽)</span></div>
+        <div id="pose-grid" class="pose-grid"></div>
+        <div class="hint" id="pose-info"></div>
+
+        <div class="section-title" style="margin:0;">7. 그림체 고정 <span id="style-count" style="text-transform:none;"></span></div>
+        <div class="hint">여기 넣은 레퍼런스는 이 브라우저에 계속 저장돼 다음에도 그대로 쓰입니다. 썸네일을 누르면 이번 사용에서 켜고 끌 수 있습니다. 그림체(비례·얼굴·선·음영·디테일)만 따르고 캐릭터·옷·포즈는 따라 하지 않도록 전달합니다.</div>
+        <div class="option-row">
+          <label><input type="checkbox" id="style-on" checked> 그림체 고정 사용</label>
+          <label><input type="checkbox" id="style-color" checked> 색감도 참조</label>
+        </div>
+        <div id="style-list" class="extra-img-list"></div>
+        <div id="style-add-zone" class="upload-zone" style="padding:12px;">
+          <strong>그림체 레퍼런스 추가 (+, 여러 장 선택 가능)</strong>
+          <input type="file" id="style-input" accept="image/*" multiple hidden>
+        </div>
+        <div class="option-row">
+          <label>전달 방식:</label>
+          <select id="style-mode">
+            <option value="both">이미지 + 분석 글 (권장)</option>
+            <option value="image">이미지만</option>
+            <option value="text">분석 글만 (영향 약하게)</option>
+          </select>
+          <button id="style-analyze" title="켜진 레퍼런스를 나노 바나나에게 보여주고 그림체를 글로 분석받습니다">그림체 분석 (글)</button>
+          <span class="hint" id="style-status"></span>
+        </div>
+        <textarea id="style-text" placeholder="STYLE: (그림체 설명 — 분석 버튼으로 채우거나 직접 쓰기)&#10;COLOR: (색감 설명 — '색감도 참조'가 꺼져 있으면 이 줄은 전송되지 않음)" style="min-height:90px;"></textarea>
+
+        </div>
+        <div class="mode-sec" data-only="char dress">
+        <div class="section-title" style="margin:0;">8. 복장 레퍼런스 <span id="outfit-count" style="text-transform:none;"></span></div>
+        <div class="hint">캐릭터에게 입힐 옷·갑옷·장신구와 <b>개인 소지 무기·짐(배낭, 가방, 파우치, 칼집 등)</b>을 넣으세요. 그림체처럼 이 브라우저에 계속 저장되고, 썸네일을 누르면 켜고 끕니다. 레퍼런스 속 인물의 얼굴·체형·포즈·그림체는 따르지 않고 복장과 장비만 가져옵니다. 이미지마다 <b>이름·메모</b>(예: "왼쪽 허리에 장검, 등에 둥근 방패")를 적어 두면 함께 저장되고, 켜진 이미지의 메모만 전송됩니다. 메모의 <code>COLOR:</code> 줄은 '색상도 그대로'가 꺼져 있으면 빠집니다.</div>
+        <div class="option-row">
+          <label><input type="checkbox" id="outfit-on" checked> 복장 레퍼런스 사용</label>
+          <label><input type="checkbox" id="outfit-color" checked> 색상도 그대로</label>
+        </div>
+        <div id="outfit-list" class="ref-cards"></div>
+        <div id="outfit-add-zone" class="upload-zone" style="padding:12px;">
+          <strong>복장 레퍼런스 추가 (+, 여러 장 선택 가능)</strong>
+          <input type="file" id="outfit-input" accept="image/*" multiple hidden>
+        </div>
+        <div class="option-row">
+          <label>전달 방식:</label>
+          <select id="outfit-mode">
+            <option value="both">이미지 + 분석 글 (권장)</option>
+            <option value="image">이미지만</option>
+            <option value="text">분석 글만 (영향 약하게)</option>
+          </select>
+          <button id="outfit-analyze" title="켜진 레퍼런스를 한 장씩 나노 바나나에게 보여주고, 메모가 빈 것만 복장·장비 설명으로 채웁니다">빈 메모 분석 (글)</button>
+          <span class="hint" id="outfit-status"></span>
+        </div>
+
+        </div>
+        <div class="mode-sec" data-only="char">
+        <div class="section-title" style="margin:0;">9. 얼굴 부품 <span style="text-transform:none;">(직접 그린 흑백 선화)</span> <span id="face-count" style="text-transform:none;"></span></div>
+        <div class="hint">분류마다 부품을 여러 개 저장해 두고, 캐릭터마다 하나씩 고릅니다(이 브라우저에 계속 저장). 고른 부품은 칸이 나뉜 <b>부품 시트 1장</b>으로 합쳐 전송됩니다. 이름에 특징을 적으면(예: "눈꼬리 올라간 날카로운 눈") 그 글도 함께 전달됩니다. 7. 그림체가 "어떻게 그리나"라면, 부품은 "이 캐릭터의 생김새"입니다.</div>
+        <div id="face-cats" style="display:flex; flex-direction:column; gap:6px;"></div>
+        <div class="option-row" style="flex-wrap:wrap;">
+          <label>새 부품:</label>
+          <select id="face-cat"></select>
+          <input type="text" id="face-name" placeholder="이름·특징 (예: 처진 순한 눈)" style="flex:1; min-width:160px;">
+          <button id="face-from-draw" title="아래 드로잉 캔버스의 그림을 이 분류의 부품으로 저장">드로잉에서 저장</button>
+          <button id="face-from-file">파일에서 추가</button>
+          <input type="file" id="face-input" accept="image/*" multiple hidden>
+        </div>
+        <div class="option-row">
+          <label><input type="checkbox" id="face-guide"> 드로잉 캔버스에 얼굴 가이드 표시 (위에서 고른 분류 위치를 강조 · 전송·저장되는 그림엔 안 들어감)</label>
+          <span class="hint" id="face-status"></span>
+        </div>
+        </div>
+
+        <!-- 컷신 메이커 전용 -->
+        <div class="mode-sec" data-only="game">
         <div class="section-title" style="margin:0;">6. 촬영 연출 (카메라)</div>
         <div class="option-row">
           <label><input type="checkbox" id="cam-on"> 특정 카메라로 찍은 장면처럼 (원근·왜곡·잘림을 과감하게)</label>
@@ -631,15 +780,18 @@
           </div>
           <div class="hint" id="cam-summary"></div>
         </div>
+        </div>
 
         <div class="section-title" style="margin:0;">자유 프롬프트 <span style="text-transform:none;">(위 항목과 충돌하면 항목이 우선)</span></div>
         <textarea id="game-prompt" placeholder="예: 붉은 망토를 두른 중세 병사, 창을 들고 있음&#10;(수정 대상이 있을 때) 투구 색만 빨강으로"></textarea>
 
+        <div class="mode-sec" data-only="game char">
         <div class="section-title" style="margin:0;">첨부 파일 <span id="game-attach-count" style="text-transform:none;"></span></div>
         <div id="game-attach-list" class="extra-img-list"></div>
         <div id="game-attach-add-zone" class="upload-zone" style="padding:12px;">
           <strong>첨부 이미지 추가 (+, 여러 장 선택 가능)</strong>
           <input type="file" id="game-attach-input" accept="image/*" multiple hidden>
+        </div>
         </div>
 
         <div class="section-title" style="margin:0;">드로잉 <span id="draw-ratio-info" style="text-transform:none;"></span></div>
@@ -658,10 +810,11 @@
           <button id="draw-redo" title="Ctrl+Y 또는 Ctrl+Shift+Z">다시 실행</button>
           <button id="draw-clear" class="danger">전체 지우기</button>
         </div>
-        <canvas id="draw-canvas" class="draw-canvas" width="512" height="512"></canvas>
+        <div class="draw-wrap"><canvas id="draw-canvas" class="draw-canvas" width="512" height="512"></canvas><canvas id="draw-guide" class="draw-guide"></canvas></div>
         <div class="option-row">
           <button id="draw-refine" title="나노 바나나로 거친 선을 깔끔한 선화로 정리 (실행 취소로 되돌릴 수 있음)">다듬기 (선 정리)</button>
           <label><input type="checkbox" id="draw-use" checked> 드로잉을 함께 전송</label>
+          <span class="mode-sec" data-only="char"><button id="draw-to-style" title="지금 드로잉을 그림체 고정 레퍼런스로 저장">그림체 레퍼런스로 저장</button></span> <span class="mode-sec" data-only="char dress"><button id="draw-to-outfit" title="지금 드로잉을 복장 레퍼런스로 저장">복장 레퍼런스로 저장</button></span>
           <span class="hint" id="draw-status"></span>
         </div>
       </div>
@@ -692,9 +845,9 @@
   const state = {
     apiKey: localStorage.getItem('gemini_api_key') || '',
     currentImage: null,   // { data: base64-no-prefix, mimeType, dataURL, width, height }
-    mode: 'general',      // 'general' | 'game'
+    mode: 'general',      // 'general' | 'game'(컷신 메이커) | 'char'(캐릭터 메이커) — 메이커 둘은 같은 패널('game')을 씀
     currentTask: 'upscale',
-    taskByMode: { general: 'upscale', game: 'game' },
+    taskByMode: { general: 'upscale', game: 'game', char: 'game', dress: 'game' },
     reshapeExtras: [],    // 형태 변형 참고 이미지 (최대 3) [{ data, mimeType, dataURL }]
     upscaleQueue: [],     // 업스케일 일괄 처리 목록 [{ data, mimeType, dataURL, width, height, name, status, error }]
     // 게임 그래픽 작업: rect = 목표 해상도 사각형(기종 화면 px 좌표), layout = single | anim | variants
@@ -725,7 +878,9 @@
     restyle: '스타일',
     erase: '삭제',
     generate: '생성',
-    game: '도트',
+    game: '컷신',
+    char: '캐릭터',
+    dress: '커스텀',
   };
 
   // 업스케일 타겟: imageSize는 Gemini imageConfig 값, min*는 로컬 보정 기준(장변/단변)
@@ -902,7 +1057,7 @@
       return;
     }
     if (files[0]) handleFile(files[0]);
-    if (files.length > 1 && state.currentTask === 'game') addGameAttachFiles(files.slice(1));
+    if (files.length > 1 && state.currentTask === 'game' && state.mode !== 'dress') addGameAttachFiles(files.slice(1));
   }
   function setCurrentImage(img) {
     state.currentImage = img;
@@ -914,7 +1069,7 @@
       els.maskCanvas.width = w;
       els.maskCanvas.height = h;
       clearMask();
-      els.imageInfo.textContent = `${w} × ${h}` + (img.fromGame ? ' · 게임 결과 (게임 그래픽 작업의 수정 대상)' : '');
+      els.imageInfo.textContent = `${w} × ${h}` + (img.fromGame ? ' · 도트 결과 (컷신·캐릭터 메이커의 수정 대상)' : '');
     };
     els.previewImg.src = img.dataURL;
     els.uploadZone.classList.add('hidden');
@@ -1113,21 +1268,27 @@
   }
   bindTaskTabs(els.taskTabsGeneral);
 
-  // 게임 그래픽 작업은 탭 없이 단일 패널('game') — 모드 전환 시 작업 선택 영역을 숨김
-  els.modeSwitch.addEventListener('click', e => {
-    const btn = e.target.closest('button');
-    if (!btn || btn.dataset.mode === state.mode) return;
-    [...els.modeSwitch.children].forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    state.mode = btn.dataset.mode;
-    const isGame = state.mode === 'game';
-    els.taskSelectArea.classList.toggle('hidden', isGame);
+  // 컷신 메이커('game')·캐릭터 메이커('char')는 탭 없이 같은 단일 패널('game') — 모드 전환 시 작업 선택 영역을 숨기고,
+  // 패널 안의 모드별 섹션(.mode-sec[data-only])만 바꿔 보여줌
+  const isMakerMode = (m = state.mode) => m === 'game' || m === 'char' || m === 'dress';
+  function setMode(mode) {
+    if (mode === state.mode) return;
+    [...els.modeSwitch.children].forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    state.mode = mode;
+    const maker = isMakerMode();
+    els.taskSelectArea.classList.toggle('hidden', maker);
     const task = state.taskByMode[state.mode];
-    if (!isGame) {
+    if (!maker) {
       [...els.taskTabsGeneral.children].forEach(t => t.classList.toggle('active', t.dataset.task === task));
     }
+    document.querySelectorAll('.mode-sec[data-only]').forEach(el => el.classList.toggle('hidden', !el.dataset.only.split(' ').includes(state.mode)));
     selectTask(task);
-    if (isGame) renderGameAttach();
+    renderFaceGuide();
+    if (maker) renderRefBanks();   // 그림체·복장 전송 여부가 모드에 따라 달라짐 (안에서 renderGameAttach도 부름)
+  }
+  els.modeSwitch.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (btn) setMode(btn.dataset.mode);
   });
 
   // ====== 게임 그래픽 작업 (2026-12-11 개편: 단일 화면 · 항목 기반 자동 프롬프트) ======
@@ -1574,12 +1735,624 @@
     return L.join(' ');
   }
 
-  // ---- 첨부 파일 (대상 이미지·첨부·드로잉 합쳐 최대 14장) ----
+  // ====== 캐릭터 메이커 전용: 6. 자세 레퍼런스 · 7. 그림체 고정 (2026-12-18) ======
+  // ---- 6. 자세 레퍼런스: 정면 스탠딩 자세를 뼈대(스틱 피겨)로 그려 고르게 하고, 고른 뼈대를 이미지로 함께 전송 ----
+  // 좌표계 200×320. 정면을 보는 캐릭터라 캐릭터의 오른쪽(r*)이 화면 왼쪽. 머리 원 반지름 18.
+  const POSE_BASE = {
+    head: [100, 38], neck: [100, 62], rs: [78, 70], ls: [122, 70],
+    re: [74, 110], rw: [72, 148], le: [126, 110], lw: [128, 148],
+    pelvis: [100, 150], rh: [87, 150], lh: [113, 150],
+    rk: [86, 212], ra: [86, 276], lk: [114, 212], la: [114, 276],
+  };
+  // hidden: 몸 뒤로 가려진 관절(점선으로 그림)
+  const POSES = [
+    { id: 'relaxed', ko: '힘 빼고 서 있기', j: {},
+      en: 'relaxed neutral standing: weight even on both feet, feet slightly apart, both arms hanging loosely at the sides, shoulders relaxed, looking straight ahead' },
+    { id: 'hipOne', ko: '한 손 허리 · 삐딱하게',
+      j: { head: [94, 40], neck: [97, 63], rs: [76, 73], ls: [120, 67], re: [52, 108], rw: [84, 147], le: [126, 106], lw: [130, 145],
+        pelvis: [102, 150], rh: [89, 155], lh: [116, 145], rk: [80, 214], ra: [74, 274], lk: [116, 210], la: [110, 276] },
+      en: "sassy contrapposto: the character's right hand rests on the right hip with the elbow pointing out to the side, the left arm hangs loosely; the weight is on the left leg so the hips tilt and the right knee bends slightly outward; head tilted a little, attitude-filled slouch" },
+    { id: 'crossed', ko: '팔짱',
+      j: { re: [76, 106], rw: [118, 98], le: [124, 106], lw: [82, 98], rk: [84, 212], ra: [82, 276], lk: [116, 212], la: [118, 276] },
+      en: 'arms crossed firmly over the chest, standing straight with feet shoulder-width apart, confident and a little stubborn' },
+    { id: 'hipBoth', ko: '양손 허리 (당당)',
+      j: { re: [50, 106], rw: [86, 146], le: [150, 106], lw: [114, 146], rk: [80, 212], ra: [72, 276], lk: [120, 212], la: [128, 276] },
+      en: 'heroic stance: both fists on the hips with elbows pointing out to the sides, chest out, feet planted wider than the shoulders' },
+    { id: 'behind', ko: '뒷짐',
+      j: { re: [70, 106], rw: [92, 138], le: [130, 106], lw: [108, 138] }, hidden: ['rw', 'lw'],
+      en: 'both hands clasped behind the back (hands hidden behind the body), upright and calm posture, feet together' },
+    { id: 'wave', ko: '한 손 들어 인사',
+      j: { re: [54, 50], rw: [58, 14], head: [102, 38] },
+      en: "friendly greeting: the character's right arm raised high with the open hand waving above the head, the left arm hanging relaxed, cheerful upright stance" },
+    { id: 'pockets', ko: '주머니에 손 (구부정)',
+      j: { head: [100, 46], neck: [100, 68], rs: [77, 77], ls: [123, 77], re: [72, 114], rw: [86, 150], le: [128, 114], lw: [114, 150], rk: [88, 212], lk: [116, 212] },
+      en: 'casual slouch: both hands tucked into the pockets, shoulders slightly hunched and rounded, head a little forward, relaxed and cool' },
+    { id: 'clasped', ko: '두 손 앞으로 모음',
+      j: { re: [80, 110], rw: [97, 142], le: [120, 110], lw: [103, 142], rk: [92, 212], ra: [94, 276], lk: [108, 212], la: [106, 276] },
+      en: 'polite and modest: both hands clasped together in front of the lower belly, feet close together, upright' },
+    { id: 'battle', ko: '전투 대기 자세',
+      j: { pelvis: [100, 156], rh: [87, 156], lh: [113, 156], re: [70, 104], rw: [90, 82], le: [132, 104], lw: [112, 80],
+        rk: [66, 210], ra: [56, 276], lk: [134, 210], la: [144, 276] },
+      en: 'ready-to-fight stance: feet planted wide, knees bent, weight low and balanced, both fists raised in front of the chest' },
+    { id: 'think', ko: '턱 괴고 생각',
+      j: { head: [102, 40], re: [80, 112], rw: [118, 114], le: [126, 108], lw: [106, 64] },
+      en: "thinking pose: the character's right forearm lies across the stomach supporting the left elbow, the left hand touches the chin, head slightly tilted, standing still" },
+  ];
+  const POSE_KEY = 'nb_char_pose';
+  const POSE_W = 200, POSE_H = 320;
+  const poseJoints = p => ({ ...POSE_BASE, ...p.j });
+  const poseById = id => POSES.find(p => p.id === id) || null;
+  // 빨강 = 캐릭터의 오른쪽, 파랑 = 왼쪽, 몸통·머리 = 검정
+  function drawSkeleton(ctx, pose, scale = 1) {
+    const J = poseJoints(pose), hid = new Set(pose.hidden || []);
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, POSE_W, POSE_H);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const bone = (a, b, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 7;
+      ctx.setLineDash(hid.has(a) || hid.has(b) ? [6, 6] : []);
+      ctx.beginPath(); ctx.moveTo(...J[a]); ctx.lineTo(...J[b]); ctx.stroke();
+    };
+    const C = '#222', R = '#e03030', L = '#2a6fe0';
+    bone('neck', 'pelvis', C); bone('rs', 'ls', C); bone('rh', 'lh', C);
+    bone('rs', 're', R); bone('re', 'rw', R); bone('rh', 'rk', R); bone('rk', 'ra', R);
+    bone('ls', 'le', L); bone('le', 'lw', L); bone('lh', 'lk', L); bone('lk', 'la', L);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = C; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(...J.head); ctx.lineTo(...J.neck); ctx.stroke();
+    ctx.beginPath(); ctx.arc(J.head[0], J.head[1], 18, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    for (const k of ['rw', 'lw', 'ra', 'la', 're', 'le', 'rk', 'lk']) {
+      ctx.fillStyle = k[0] === 'r' ? R : L;
+      ctx.globalAlpha = hid.has(k) ? 0.4 : 1;
+      ctx.beginPath(); ctx.arc(J[k][0], J[k][1], 6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function poseImageB64(pose) {
+    const c = document.createElement('canvas');
+    c.width = POSE_W * 2; c.height = POSE_H * 2;
+    drawSkeleton(c.getContext('2d'), pose, 2);
+    return c.toDataURL('image/png').split(',')[1];
+  }
+  const ch = {
+    poseGrid: $('pose-grid'), poseInfo: $('pose-info'),
+    drawToStyle: $('draw-to-style'),
+  };
+  let selectedPose = localStorage.getItem(POSE_KEY) || '';
+  if (selectedPose && !poseById(selectedPose)) selectedPose = '';
+  function setPose(id) {
+    selectedPose = poseById(id) ? id : '';
+    try { localStorage.setItem(POSE_KEY, selectedPose); } catch {}
+    [...ch.poseGrid.children].forEach(el => el.classList.toggle('active', el.dataset.pose === selectedPose));
+    const p = poseById(selectedPose);
+    ch.poseInfo.textContent = p ? `선택: ${p.ko} — 뼈대 이미지 1장이 첨부 한도(14장)에 포함됩니다.` : '자세 지정 안 함 — 자유 프롬프트·첨부를 따릅니다.';
+    renderGameAttach();
+  }
+  {
+    const none = document.createElement('div');
+    none.className = 'pose-item none-item';
+    none.dataset.pose = '';
+    none.textContent = '지정 안 함';
+    ch.poseGrid.appendChild(none);
+    POSES.forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'pose-item';
+      item.dataset.pose = p.id;
+      item.title = p.ko;
+      const cv = document.createElement('canvas');
+      cv.width = POSE_W / 2; cv.height = POSE_H / 2;
+      drawSkeleton(cv.getContext('2d'), p, 0.5);
+      const t = document.createElement('div');
+      t.textContent = p.ko;
+      item.append(cv, t);
+      ch.poseGrid.appendChild(item);
+    });
+    ch.poseGrid.addEventListener('click', e => {
+      const it = e.target.closest('.pose-item');
+      if (it) setPose(it.dataset.pose);
+    });
+  }
+
+  // ---- 7. 그림체 고정 · 8. 복장 레퍼런스: 같은 틀(createRefBank)로 만든 "저장되는 레퍼런스 묶음" ----
+  // 이미지는 IndexedDB에 저장 (localStorage는 5MB 한도라 이미지 여러 장을 못 담음), 옵션·분석 글은 localStorage.
+  // refs: [{ id, data, mimeType, dataURL, on }] — on = 이번 실행에 쓸지 (저장됨)
+  const REF_MAX_LONG = 1024;   // 저장·전송 전 긴 변을 이 크기로 줄임 (판단엔 충분, 저장 공간 절약)
+  const idb = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      const rq = indexedDB.open('nb_image_tool', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    }));
+    const tx = async (mode, fn) => {
+      const db = await open();
+      return new Promise((res, rej) => {
+        const t = db.transaction('kv', mode);
+        const rq = fn(t.objectStore('kv'));
+        t.oncomplete = () => res(rq && rq.result);
+        t.onerror = () => rej(t.error);
+      });
+    };
+    return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)) };
+  })();
+  async function requestText(parts) {
+    const url = `${API_ENDPOINT}?key=${encodeURIComponent(state.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseModalities: ['TEXT'] } }),
+    });
+    const text = await res.text();
+    let j = null;
+    try { j = JSON.parse(text); } catch {}
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${(j && j.error && j.error.message) || text.slice(0, 300)}`);
+    const out = (j?.candidates?.[0]?.content?.parts || []).filter(p => p.text).map(p => p.text).join('\n').trim();
+    if (!out) throw new Error('글 응답이 없습니다.' + (j?.candidates?.[0]?.finishReason ? ` [finish: ${j.candidates[0].finishReason}]` : ''));
+    return out;
+  }
+  // 긴 변을 REF_MAX_LONG 이하로 줄여 PNG로
+  async function shrinkRef(dataURL) {
+    const im = await loadImage(dataURL);
+    const k = Math.min(1, REF_MAX_LONG / Math.max(im.width, im.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+    const cx = c.getContext('2d');
+    cx.imageSmoothingQuality = 'high';
+    cx.drawImage(im, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/png');
+    return { data: url.split(',')[1], mimeType: 'image/png', dataURL: url };
+  }
+  // 분석 글에서 'COLOR:' 단락(다음 'XXX:' 머리말 전까지)을 뺌 — 색 참조가 꺼져 있을 때
+  function stripColorPara(raw) {
+    const out = [];
+    let inColor = false;
+    for (const line of raw.split('\n')) {
+      if (/^\s*COLOU?RS?\s*:/i.test(line)) { inColor = true; continue; }
+      if (/^\s*[A-Z][A-Z ]{2,20}:/.test(line)) inColor = false;
+      if (!inColor) out.push(line);
+    }
+    return out.join('\n').trim();
+  }
+  // p: id 접두어(DOM), dbKey, optsKey, name(화면 표기), analyzePrompt
+  function createRefBank(p) {
+    const $p = s => $(`${p.prefix}-${s}`);
+    const el = {
+      on: $p('on'), color: $p('color'), list: $p('list'), count: $p('count'), zone: $p('add-zone'), input: $p('input'),
+      mode: $p('mode'), analyze: $p('analyze'), status: $p('status'), text: $p('text'),
+    };
+    const bank = { refs: [], el, name: p.name };
+    const saveRefs = () => idb.set(p.dbKey, bank.refs).catch(e => { el.status.textContent = '저장 실패: ' + (e.message || e); });
+    const saveOpts = () => {
+      try { localStorage.setItem(p.optsKey, JSON.stringify({ on: el.on.checked, color: el.color.checked, mode: el.mode.value, text: el.text ? el.text.value : '' })); } catch {}
+    };
+    bank.saveOpts = saveOpts;
+    try {
+      const o = JSON.parse(localStorage.getItem(p.optsKey) || '{}');
+      if (typeof o.on === 'boolean') el.on.checked = o.on;
+      if (typeof o.color === 'boolean') el.color.checked = o.color;
+      if (['both', 'image', 'text'].includes(o.mode)) el.mode.value = o.mode;
+      if (typeof o.text === 'string' && el.text) el.text.value = o.text;
+    } catch {}
+    bank.active = () => bank.refs.filter(r => r.on);
+    // 이번 실행에 실제로 보낼 것 (캐릭터 메이커 · 사용 켬일 때만)
+    bank.send = () => {
+      if (!(p.modes || ['char']).includes(state.mode) || !el.on.checked) return { images: [], text: '', color: el.color.checked };
+      const mode = el.mode.value;
+      const strip = t => el.color.checked ? t : stripColorPara(t);
+      let text = '';
+      if (mode !== 'image') {
+        if (p.perItem) {
+          // 이미지마다 붙인 이름·메모 (켜진 것만). 이미지도 보내면 번호로 짝지어 줌
+          text = bank.notesFor(bank.active(), mode === 'both');
+        } else {
+          const raw = el.text.value.trim();
+          text = raw ? strip(raw) : '';
+        }
+      }
+      return { images: mode === 'text' ? [] : bank.active(), text, color: el.color.checked };
+    };
+    // 이미지별 이름·메모를 글로 (numbered = 이미지와 같은 번호로 짝지음)
+    bank.notesFor = (list, numbered) => {
+      const strip = t => el.color.checked ? t : stripColorPara(t);
+      return list.map((r, i) => {
+        const memo = strip((r.memo || '').trim());
+        if (!r.name && !memo) return '';
+        return `[${numbered ? `${p.refLabel} ${i + 1}` : `item ${i + 1}`}${r.name ? ` "${r.name}"` : ''}] ${memo}`.trim();
+      }).filter(Boolean).join('\n');
+    };
+    let saveTimer = 0;
+    const saveRefsSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveRefs, 400); };
+    bank.render = () => {
+      el.list.innerHTML = '';
+      bank.refs.forEach(r => {
+        if (p.perItem) {
+          const card = document.createElement('div');
+          card.className = 'ref-card' + (r.on ? '' : ' off');
+          const img = document.createElement('img');
+          img.src = r.dataURL;
+          img.title = r.on ? '사용 중 (누르면 끔)' : '꺼짐 (누르면 켬)';
+          img.addEventListener('click', () => { r.on = !r.on; saveRefs(); bank.render(); });
+          const f = document.createElement('div');
+          f.className = 'ref-fields';
+          const nm = document.createElement('input');
+          nm.type = 'text'; nm.placeholder = '이름 (예: 기사 갑옷 세트)'; nm.value = r.name || '';
+          nm.addEventListener('input', () => { r.name = nm.value.trim(); saveRefsSoon(); });
+          const memo = document.createElement('textarea');
+          memo.placeholder = '메모 — 이 복장·장비 설명 (예: 왼쪽 허리에 장검, 등에 둥근 방패, 가죽 배낭)\nCOLOR: 줄은 색상 참조가 꺼지면 빠짐';
+          memo.value = r.memo || '';
+          memo.addEventListener('input', () => { r.memo = memo.value; saveRefsSoon(); });
+          f.append(nm, memo);
+          const rm = document.createElement('button');
+          rm.className = 'remove-x'; rm.title = '삭제 (저장된 레퍼런스에서 지움)'; rm.textContent = '×';
+          rm.addEventListener('click', () => {
+            if (!confirm(`"${r.name || p.name + ' 레퍼런스'}"를 삭제할까요?`)) return;
+            bank.refs = bank.refs.filter(x => x !== r); saveRefs(); bank.render();
+          });
+          card.append(img, f, rm);
+          el.list.appendChild(card);
+          return;
+        }
+        const item = document.createElement('div');
+        item.className = 'extra-img-item style-item' + (r.on ? '' : ' off');
+        item.title = r.on ? '사용 중 (누르면 끔)' : '꺼짐 (누르면 켬)';
+        const img = document.createElement('img');
+        img.src = r.dataURL;
+        img.alt = `${p.name} 레퍼런스`;
+        img.addEventListener('click', () => { r.on = !r.on; saveRefs(); bank.render(); });
+        const rm = document.createElement('button');
+        rm.className = 'remove-x';
+        rm.title = '삭제 (저장된 레퍼런스에서 지움)';
+        rm.textContent = '×';
+        rm.addEventListener('click', () => { bank.refs = bank.refs.filter(x => x !== r); saveRefs(); bank.render(); });
+        item.append(img, rm);
+        el.list.appendChild(item);
+      });
+      const send = bank.send();
+      el.count.textContent = `(저장 ${bank.refs.length}장 · 사용 ${bank.active().length}장` +
+        ((p.modes || ['char']).includes(state.mode) && el.on.checked ? ` · 전송: 이미지 ${send.images.length}장${send.text ? ' + 글' : ''}` : ' · 꺼짐') + ')';
+      renderGameAttach();
+    };
+    bank.add = async dataURL => {
+      bank.refs.push({ id: Date.now() + Math.random(), on: true, ...(await shrinkRef(dataURL)) });
+      saveRefs();
+      bank.render();
+    };
+    // 결과를 넘겨받을 때 생성 당시 옵션 복원
+    bank.applyCfg = c => {
+      if (!c) return;
+      el.on.checked = !!c.on;
+      if (c.on) { el.color.checked = !!c.color; el.mode.value = c.mode || 'both'; }
+      saveOpts();
+      bank.render();
+    };
+    bank.cfg = () => {
+      const s = bank.send();
+      return el.on.checked ? { on: true, color: el.color.checked, mode: el.mode.value, images: s.images.length, text: s.text } : { on: false };
+    };
+    [el.on, el.color, el.mode].forEach(x => x.addEventListener('change', () => { saveOpts(); bank.render(); }));
+    if (el.text) el.text.addEventListener('input', saveOpts);
+    const addFiles = files => [...files].filter(f => f.type.startsWith('image/')).forEach(f => readImageFile(f, im => bank.add(im.dataURL)));
+    el.zone.addEventListener('click', () => el.input.click());
+    el.input.addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+    ['dragenter', 'dragover'].forEach(ev => el.zone.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); el.zone.classList.add('dragging'); }));
+    ['dragleave', 'drop'].forEach(ev => el.zone.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); el.zone.classList.remove('dragging'); }));
+    el.zone.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+    idb.get(p.dbKey).then(v => {
+      if (Array.isArray(v)) bank.refs = v.filter(r => r && r.data);
+      bank.render();
+    }).catch(e => { el.status.textContent = '저장된 레퍼런스를 못 읽음: ' + (e.message || e); bank.render(); });
+    // 분석: 켜진 레퍼런스를 보여주고 글로 받음. 결과는 칸에 들어가며 직접 고칠 수 있음.
+    el.analyze.addEventListener('click', async () => {
+      if (!state.apiKey) { el.status.textContent = 'API 키를 먼저 저장하세요.'; return; }
+      const refs = bank.active();
+      if (!refs.length) { el.status.textContent = '켜진 레퍼런스가 없습니다.'; return; }
+      el.analyze.disabled = true;
+      el.status.innerHTML = '<span class="spinner"></span>분석 중...';
+      try {
+        if (p.perItem) {
+          // 메모가 빈 이미지만 한 장씩 분석해 그 이미지의 메모에 채움 (직접 쓴 메모는 덮어쓰지 않음)
+          const todo = refs.filter(r => !(r.memo || '').trim());
+          if (!todo.length) { el.status.textContent = '켜진 이미지의 메모가 모두 채워져 있습니다 (다시 분석하려면 메모를 지우세요).'; return; }
+          for (let i = 0; i < todo.length; i++) {
+            el.status.innerHTML = `<span class="spinner"></span>분석 중... (${i + 1}/${todo.length})`;
+            todo[i].memo = await requestText([{ inlineData: { mimeType: todo[i].mimeType, data: todo[i].data } }, { text: p.analyzePrompt }]);
+            saveRefs();
+            bank.render();
+          }
+          el.status.textContent = `완료 (${todo.length}장) — 메모를 고쳐 써도 됩니다.`;
+          return;
+        }
+        const parts = refs.slice(0, GAME_MAX_IMAGES).map(r => ({ inlineData: { mimeType: r.mimeType, data: r.data } }));
+        parts.push({ text: p.analyzePrompt });
+        el.text.value = await requestText(parts);
+        saveOpts();
+        bank.render();
+        el.status.textContent = '완료 — 아래 글을 고쳐 써도 됩니다.';
+      } catch (e) {
+        console.error(e);
+        el.status.textContent = '실패: ' + (e.message || String(e));
+      } finally {
+        el.analyze.disabled = false;
+      }
+    });
+    return bank;
+  }
+  const styleBank = createRefBank({
+    prefix: 'style', dbKey: 'styleRefs', optsKey: 'nb_char_style', name: '그림체',
+    analyzePrompt:
+      `These images are style references from one art style. Describe ONLY the drawing style so that another artist could draw a completely different character in the same style. ` +
+      `Ignore who or what is depicted (no character names, outfits, poses, objects or backgrounds). Be concrete and visual.\n` +
+      `Answer in English, plain text, exactly two paragraphs:\n` +
+      `STYLE: head-to-body ratio and body proportions; face construction (eye shape and size, nose, mouth); outline / line-art treatment (thickness, color, presence); shading method (flat, cel, number of tones, dithering, highlights); level of detail and simplification; overall mood.\n` +
+      `COLOR: palette tendencies (saturation, brightness, value contrast, warm/cool bias, typical hues for skin, hair and shadows, how shadows are colored).`,
+  });
+  const outfitBank = createRefBank({
+    prefix: 'outfit', dbKey: 'outfitRefs', optsKey: 'nb_char_outfit', name: '복장', perItem: true, modes: ['char', 'dress'], refLabel: 'OUTFIT REFERENCE',
+    analyzePrompt:
+      `This image is an outfit reference for a game character. Describe ONLY what the character wears and carries, so that it can be redrawn exactly on a different character in a different art style. ` +
+      `Ignore the person's face, hair, body type, pose, art style and the background. Be concrete: shapes, layers, lengths, materials, patterns, trims, fastenings, and where each item sits on the body (left/right).\n` +
+      `Answer in English, plain text, concise, exactly three paragraphs:\n` +
+      `OUTFIT: clothing, armor, headwear, footwear and accessories, from head to feet.\n` +
+      `GEAR: personal weapons and carried equipment worn or held (sword, gun, shield, staff, holsters, sheaths, backpack, bags, pouches, belts, etc.) — what it is, its size relative to the body, and exactly where and how it is worn or held.\n` +
+      `COLOR: the colors of each item.`,
+  });
+  const renderRefBanks = () => { styleBank.render(); outfitBank.render(); renderFaceParts(); };
+
+  // ---- 구도 (캐릭터 메이커): 전신 / 상반신 포트레이트 / 얼굴 클로즈업 ----
+  const CHAR_FRAMING_KEY = 'nb_char_framing';
+  const CHAR_FRAMING = {
+    full: { ko: '전신', layout: `exactly ONE character, standing, seen in full from head to feet, centered, filling about 85% of the canvas height with an even margin; feet on a common ground line near the bottom. No props lying around, no second character.` },
+    bust: { ko: '상반신', layout: `a CHARACTER PORTRAIT like a dialogue-window face portrait in a retro RPG / adventure game: exactly ONE character, framed from the chest up, head and shoulders filling the canvas, the face large and clearly readable, facing the viewer or turned slightly. No second character.` },
+    face: { ko: '얼굴', layout: `a FACE CLOSE-UP portrait: exactly ONE character's head filling the canvas from the top of the hair to the chin/neck, the face as large and detailed as possible, facing the viewer. No second character.` },
+  };
+  const framingEl = $('char-framing');
+  try { const v = localStorage.getItem(CHAR_FRAMING_KEY); if (CHAR_FRAMING[v]) framingEl.value = v; } catch {}
+  function renderFraming() {
+    try { localStorage.setItem(CHAR_FRAMING_KEY, framingEl.value); } catch {}
+    $('char-framing-info').textContent = framingEl.value === 'full'
+      ? '얼굴 부품을 살리려면 목표 크기를 크게(64px 이상) 잡으세요.'
+      : framingEl.value === 'face' ? '얼굴 클로즈업에서는 자세 레퍼런스를 보내지 않습니다.' : '자세 레퍼런스는 팔·어깨 위치만 반영됩니다.';
+    if (typeof renderGameAttach === 'function') renderGameAttach();
+  }
+  framingEl.addEventListener('change', renderFraming);
+
+  // ---- 9. 얼굴 부품: 분류별 흑백 선화 라이브러리 (IndexedDB 'faceParts') + 캐릭터별 선택 (localStorage) ----
+  const FACE_CATS = [
+    { id: 'eyes', ko: '눈매', en: 'EYES (eye shape, eyelids, eyebrows and the look of the eyes)' },
+    { id: 'nose', ko: '코', en: 'NOSE' },
+    { id: 'mouth', ko: '입', en: 'MOUTH (lip shape and default expression)' },
+    { id: 'face', ko: '얼굴형', en: 'FACE SHAPE (head outline, jaw, chin and cheeks)' },
+    { id: 'hair', ko: '헤어스타일', en: 'HAIRSTYLE (silhouette, length, parting, bangs and strand flow)' },
+  ];
+  const FACE_SEL_KEY = 'nb_char_face_sel';
+  const FACE_CELL = 384;
+  state.faceParts = [];   // [{ id, cat, name, data, mimeType, dataURL }]
+  let faceSel = {};       // { cat: partId }
+  try { faceSel = JSON.parse(localStorage.getItem(FACE_SEL_KEY) || '{}') || {}; } catch {}
+  const fe = { cats: $('face-cats'), cat: $('face-cat'), name: $('face-name'), fromDraw: $('face-from-draw'), fromFile: $('face-from-file'),
+    input: $('face-input'), guide: $('face-guide'), status: $('face-status'), count: $('face-count') };
+  FACE_CATS.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.ko; fe.cat.appendChild(o); });
+  const saveFaceParts = () => idb.set('faceParts', state.faceParts).catch(e => { fe.status.textContent = '저장 실패: ' + (e.message || e); });
+  const saveFaceSel = () => { try { localStorage.setItem(FACE_SEL_KEY, JSON.stringify(faceSel)); } catch {} };
+  // 이번 실행에 보낼 부품 (분류 순서대로)
+  function selectedFaceParts() {
+    if (state.mode !== 'char') return [];
+    return FACE_CATS.map(c => {
+      const p = state.faceParts.find(x => x.id === faceSel[c.id] && x.cat === c.id);
+      return p ? { cat: c, part: p } : null;
+    }).filter(Boolean);
+  }
+  function renderFaceParts() {
+    fe.cats.innerHTML = '';
+    FACE_CATS.forEach(c => {
+      const row = document.createElement('div');
+      row.className = 'face-cat';
+      const lab = document.createElement('div');
+      lab.className = 'cat-label';
+      lab.textContent = c.ko;
+      const list = document.createElement('div');
+      list.className = 'pose-grid';
+      const none = document.createElement('div');
+      none.className = 'pose-item none-item' + (faceSel[c.id] ? '' : ' active');
+      none.textContent = 'AI에게 맡김';
+      none.addEventListener('click', () => { delete faceSel[c.id]; saveFaceSel(); renderFaceParts(); });
+      list.appendChild(none);
+      state.faceParts.filter(p => p.cat === c.id).forEach(p => {
+        const it = document.createElement('div');
+        it.className = 'pose-item' + (faceSel[c.id] === p.id ? ' active' : '');
+        it.title = p.name || c.ko;
+        const img = document.createElement('img');
+        img.src = p.dataURL;
+        const t = document.createElement('div');
+        t.textContent = p.name || '(이름 없음)';
+        const rm = document.createElement('button');
+        rm.className = 'remove-x';
+        rm.title = '삭제 (라이브러리에서 지움)';
+        rm.textContent = '×';
+        rm.addEventListener('click', e => {
+          e.stopPropagation();
+          if (!confirm(`"${p.name || c.ko}" 부품을 삭제할까요?`)) return;
+          state.faceParts = state.faceParts.filter(x => x !== p);
+          if (faceSel[c.id] === p.id) { delete faceSel[c.id]; saveFaceSel(); }
+          saveFaceParts();
+          renderFaceParts();
+        });
+        it.addEventListener('click', () => { faceSel[c.id] = p.id; saveFaceSel(); renderFaceParts(); });
+        it.append(img, t, rm);
+        list.appendChild(it);
+      });
+      row.append(lab, list);
+      fe.cats.appendChild(row);
+    });
+    const n = selectedFaceParts().length;
+    fe.count.textContent = `(저장 ${state.faceParts.length}개 · 선택 ${Object.keys(faceSel).filter(k => state.faceParts.some(p => p.id === faceSel[k])).length}개${n ? ' → 부품 시트 1장 전송' : ''})`;
+    renderGameAttach();
+  }
+  // 선화 저장: 흰 여백을 잘라내고(내용 테두리 + 여유) 긴 변 512로. 위치 정보는 가이드로 맞추므로 잘라도 됨
+  async function addFacePart(dataURL) {
+    const im = await loadImage(dataURL);
+    const c = document.createElement('canvas');
+    c.width = im.width; c.height = im.height;
+    const cx = c.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+    cx.drawImage(im, 0, 0);
+    const d = cx.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      const i = (y * c.width + x) * 4;
+      if (d[i] + d[i + 1] + d[i + 2] < 600) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) { fe.status.textContent = '빈 그림입니다.'; return; }
+    const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.08) + 4;
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(c.width - 1, x1 + pad); y1 = Math.min(c.height - 1, y1 + pad);
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(1, 512 / Math.max(w, h));
+    const o = document.createElement('canvas');
+    o.width = Math.max(1, Math.round(w * k)); o.height = Math.max(1, Math.round(h * k));
+    const ox = o.getContext('2d');
+    ox.imageSmoothingQuality = 'high';
+    ox.drawImage(c, x0, y0, w, h, 0, 0, o.width, o.height);
+    const url = o.toDataURL('image/png');
+    const part = { id: Date.now() + Math.random(), cat: fe.cat.value, name: fe.name.value.trim(), data: url.split(',')[1], mimeType: 'image/png', dataURL: url };
+    state.faceParts.push(part);
+    faceSel[part.cat] = part.id;   // 방금 만든 부품을 바로 선택
+    saveFaceSel();
+    saveFaceParts();
+    fe.name.value = '';
+    fe.status.textContent = `${FACE_CATS.find(c => c.id === part.cat).ko} 부품 저장`;
+    renderFaceParts();
+  }
+  fe.fromDraw.addEventListener('click', () => {
+    if (!state.drawDirty) { fe.status.textContent = '먼저 아래 드로잉 캔버스에 그리세요.'; return; }
+    addFacePart(dc.toDataURL('image/png'));
+  });
+  fe.fromFile.addEventListener('click', () => fe.input.click());
+  fe.input.addEventListener('change', e => {
+    [...e.target.files].filter(f => f.type.startsWith('image/')).forEach(f => readImageFile(f, im => addFacePart(im.dataURL)));
+    e.target.value = '';
+  });
+  idb.get('faceParts').then(v => {
+    if (Array.isArray(v)) state.faceParts = v.filter(p => p && p.data);
+    renderFaceParts();
+  }).catch(e => { fe.status.textContent = '저장된 부품을 못 읽음: ' + (e.message || e); renderFaceParts(); });
+  fe.guide.addEventListener('change', renderFaceGuide);
+  fe.cat.addEventListener('change', renderFaceGuide);
+
+  // 부품 시트: 고른 부품을 칸에 나눠 한 장으로 (칸 왼쪽 위에 번호만 작게). 최대 5칸 → 3열
+  async function buildFaceSheet(sel) {
+    const cols = Math.min(3, sel.length), rows = Math.ceil(sel.length / cols);
+    const c = document.createElement('canvas');
+    c.width = cols * FACE_CELL; c.height = rows * FACE_CELL;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < sel.length; i++) {
+      const im = await loadImage(sel[i].part.dataURL);
+      const cx = (i % cols) * FACE_CELL, cy = Math.floor(i / cols) * FACE_CELL;
+      const inner = FACE_CELL - 56, k = Math.min(inner / im.width, inner / im.height);
+      const w = im.width * k, h = im.height * k;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(im, cx + (FACE_CELL - w) / 2, cy + 36 + (FACE_CELL - 36 - h) / 2, w, h);
+      x.strokeStyle = '#999'; x.lineWidth = 2;
+      x.strokeRect(cx + 1, cy + 1, FACE_CELL - 2, FACE_CELL - 2);
+      x.fillStyle = '#c00'; x.font = 'bold 26px sans-serif';
+      x.fillText(String(i + 1), cx + 12, cy + 32);
+    }
+    return { b64: c.toDataURL('image/png').split(',')[1], cols, rows };
+  }
+  function facePrompt(sel, sheet) {
+    const pos = i => {
+      const r = Math.floor(i / sheet.cols), c = i % sheet.cols;
+      return `cell ${i + 1} (row ${r + 1}, column ${c + 1})`;
+    };
+    const lines = sel.map((s, i) => `${pos(i)} = ${s.cat.en}${s.part.name ? ` — the user's note: "${s.part.name}"` : ''}`);
+    const missing = FACE_CATS.filter(c => !sel.some(s => s.cat.id === c.id)).map(c => c.ko === '얼굴형' ? 'face shape' : c.id);
+    return `FACE PARTS (MANDATORY — this character's own facial features): the FACE PARTS SHEET contains the user's own black-and-white line drawings, one feature per numbered cell: ${lines.join('; ')}. ` +
+      `Give THIS character exactly these features: match each drawing's shape, proportions, angles and distinctive traits (and the note, if given) closely, so that the character is recognizably built from these parts. ` +
+      `Render them in the locked art style and in full color/shading like the rest of the character — they are line art only to show shape: do NOT paste the drawings, do NOT keep their sketchy black lines, and do NOT draw the sheet, its borders or its numbers. ` +
+      `Assemble the features naturally on one face (consistent perspective and placement).` +
+      (missing.length ? ` Features not on the sheet (${missing.join(', ')}) are your choice, matching the style and the rest of the face.` : '');
+  }
+
+  // 드로잉 캔버스 얼굴 가이드 (겹쳐 보이기만 함 — 그림 자체엔 안 들어감). 고른 분류 위치를 노랗게 강조
+  function renderFaceGuide() {
+    const gc = $('draw-guide'), dcv = $('draw-canvas'), on = $('face-guide');
+    if (!gc || !dcv) return;
+    gc.width = dcv.width; gc.height = dcv.height;
+    const x = gc.getContext('2d');
+    x.clearRect(0, 0, gc.width, gc.height);
+    if (!on || !on.checked || state.mode !== 'char') return;
+    const W = gc.width, H = gc.height, m = Math.min(W, H);
+    const cx = W / 2, cy = H * 0.52, rx = m * 0.30, ry = m * 0.40;
+    const yHair = cy - ry * 0.55, yEye = cy, yNose = cy + ry * 0.38, yMouth = cy + ry * 0.62;
+    const zone = { hair: [cy - ry * 1.15, yHair + ry * 0.12], eyes: [yEye - ry * 0.22, yEye + ry * 0.14], nose: [yEye + ry * 0.1, yNose + ry * 0.08],
+      mouth: [yMouth - ry * 0.12, yMouth + ry * 0.14], face: null }[$('face-cat').value];
+    x.fillStyle = 'rgba(250, 204, 21, 0.18)';
+    if (zone) x.fillRect(cx - rx * 1.25, zone[0], rx * 2.5, zone[1] - zone[0]);
+    x.strokeStyle = $('face-cat').value === 'face' ? 'rgba(230, 160, 0, 0.75)' : 'rgba(80, 140, 255, 0.45)';
+    x.lineWidth = 2;
+    x.setLineDash([]);
+    x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = 'rgba(80, 140, 255, 0.4)';
+    x.setLineDash([6, 6]);
+    x.lineWidth = 1;
+    const hl = (y, label) => { x.beginPath(); x.moveTo(cx - rx * 1.3, y); x.lineTo(cx + rx * 1.3, y); x.stroke(); x.fillStyle = 'rgba(80, 140, 255, 0.7)'; x.font = `${Math.max(10, m * 0.028)}px sans-serif`; x.fillText(label, cx + rx * 1.32 > W - 30 ? 4 : cx + rx * 1.32, y + 4); };
+    hl(yHair, '헤어라인'); hl(yEye, '눈'); hl(yNose, '코'); hl(yMouth, '입');
+    x.beginPath(); x.moveTo(cx, cy - ry); x.lineTo(cx, cy + ry); x.stroke();
+  }
+
+  // 프롬프트용 블록
+  function posePrompt(pose, cfg) {
+    const anim = cfg.layout === 'anim';
+    return `POSE REFERENCE (MANDATORY): the POSE REFERENCE image is a stick-figure skeleton of a character standing and facing the viewer. ` +
+      `RED limbs are the character's RIGHT arm/leg, BLUE limbs are the character's LEFT arm/leg, the black lines are the head, spine, shoulders and hips; dashed parts are hidden behind the body. ` +
+      `Pose: ${pose.en}. ` +
+      (anim ? `Use this as the character's base stance: frame 1 is this pose, and the motion starts from and returns to it. If the facing direction is not toward the viewer, keep the same pose seen from that direction. `
+        : `The character must take exactly this pose — same arm, leg, hip and head positions${cfg.layout === 'variants' ? ', identical in every cell' : ''}. `) +
+      `The skeleton only shows the pose: do NOT draw the skeleton, its colors, dots or lines, and do not copy its proportions — body proportions come from the style and request.`;
+  }
+  function stylePrompt(st) {
+    const L = [];
+    if (st.images) {
+      L.push(`STYLE LOCK (MANDATORY): the ${st.images} STYLE REFERENCE image(s) show the art style to use. Draw the new character as if by the same artist: match head-to-body ratio and proportions, face and eye construction, outline treatment, shading method, and level of detail and simplification. ` +
+        `They define ONLY the style — do NOT copy their characters, faces, hairstyles, outfits, poses, compositions or backgrounds; the result must be clearly a different character. ` +
+        `Apply this style within the target system's pixel-art rules (resolution, pixel grid and color limits always win).`);
+    }
+    if (st.text) {
+      L.push(`STYLE DESCRIPTION (MANDATORY${st.images ? ' — the same style in words' : ''}): ${st.text}`);
+    }
+    if (st.color) {
+      L.push(`COLOR: also follow the color sensibility of the style${st.images ? ' references' : ''} — saturation, brightness, value contrast and typical hue choices — adapted to the system's color limits.`);
+    } else {
+      L.push(`COLOR: do NOT take colors from the style ${st.images ? 'references' : 'description'}; choose colors from the request, attachments and the target system instead.`);
+    }
+    return L.join(' ');
+  }
+  function outfitPrompt(o) {
+    const L = [];
+    L.push(`OUTFIT & GEAR (MANDATORY): the character wears and carries exactly the outfit and personal equipment shown ${o.images ? `in the ${o.images} OUTFIT REFERENCE image(s)` : 'in the description below'} — ` +
+      `clothing, armor, headwear, footwear, accessories, AND the personal weapons and carried gear (weapons held or sheathed/holstered, shields, backpacks, bags, pouches, belts). ` +
+      `Keep each item's shape, layering, length, pattern and its position on the body (which side, worn or held), simplified only as much as the target pixel size requires. Do not add other major items, do not drop any of them.` +
+      (o.images ? ` From the outfit references take ONLY the outfit and gear — not the face, hair, body type, pose, art style or background.` : ''));
+    if (o.text) L.push(`OUTFIT NOTES${o.images ? ' (per reference image, same numbering — follow them as precisely as the images)' : ''}:\n${o.text}`);
+    L.push(o.color
+      ? `Outfit colors: keep the same colors as the outfit reference${o.images ? 's' : ''}, adapted to the system's color limits.`
+      : `Outfit colors: do NOT copy the reference colors — keep the designs but choose new colors from the request and the target system.`);
+    return L.join(' ');
+  }
+
+  // ---- 첨부 파일 (대상 이미지·첨부·드로잉·자세 뼈대·그림체·복장 레퍼런스 합쳐 최대 14장) ----
   function drawCount() {
     return state.drawDirty && g.drawUse.checked ? 1 : 0;
   }
+  function poseCount() {
+    return state.mode === 'char' && poseById(selectedPose) && $('char-framing').value !== 'face' ? 1 : 0;
+  }
   function gameImageCount() {
-    return (state.currentImage ? 1 : 0) + state.gameAttach.length + drawCount();
+    return (state.currentImage ? 1 : 0) + state.gameAttach.length + drawCount() + poseCount() + styleBank.send().images.length + outfitBank.send().images.length + (selectedFaceParts().length ? 1 : 0);
   }
   function renderGameAttach() {
     g.attachList.innerHTML = '';
@@ -1602,12 +2375,13 @@
       g.attachList.appendChild(item);
     });
     const used = gameImageCount();
-    g.attachCount.textContent = `(${used}/${GAME_MAX_IMAGES}장 — 대상 ${state.currentImage ? 1 : 0} · 첨부 ${state.gameAttach.length} · 드로잉 ${drawCount()})`;
+    const extra = state.mode === 'char' ? ` · 자세 ${poseCount()} · 그림체 ${styleBank.send().images.length} · 복장 ${outfitBank.send().images.length} · 얼굴 부품 ${selectedFaceParts().length ? 1 : 0}` : '';
+    g.attachCount.textContent = `(${used}/${GAME_MAX_IMAGES}장 — 대상 ${state.currentImage ? 1 : 0} · 첨부 ${state.gameAttach.length} · 드로잉 ${drawCount()}${extra})`;
     g.attachZone.classList.toggle('hidden', used >= GAME_MAX_IMAGES);
   }
   function addGameAttach(img) {
     if (gameImageCount() >= GAME_MAX_IMAGES) {
-      setStatus(`첨부는 대상 이미지·드로잉 포함 최대 ${GAME_MAX_IMAGES}장입니다.`, 'error');
+      setStatus(`첨부는 대상 이미지·드로잉${state.mode === 'char' ? '·자세·그림체·복장' : ''} 포함 최대 ${GAME_MAX_IMAGES}장입니다.`, 'error');
       return;
     }
     state.gameAttach.push(img);
@@ -1685,10 +2459,11 @@
     const W = w >= h ? DRAW_LONG : Math.max(DRAW_MIN_SHORT, Math.round(DRAW_LONG * w / h));
     const H = w >= h ? Math.max(DRAW_MIN_SHORT, Math.round(DRAW_LONG * h / w)) : DRAW_LONG;
     g.drawRatioInfo.textContent = `(목표 ${w}×${h} 비율 · 캔버스 ${W}×${H})`;
-    if (dc.width === W && dc.height === H) return;
+    if (dc.width === W && dc.height === H) { renderFaceGuide(); return; }
     if (state.drawDirty && !drawFitBase) drawFitBase = snapDraw();
     dc.width = W; dc.height = H;   // 크기를 바꾸면 내용이 지워짐
     if (drawFitBase) paintFitted(drawFitBase.img); else drawFillWhite();
+    renderFaceGuide();
   }
   function drawUndo() {
     const prev = drawUndoStack.pop();
@@ -1727,7 +2502,7 @@
   // 단축키 (게임 그래픽 작업 화면에서만): B 선 긋기 · E 지우개 · G 채우기 · Ctrl+Z 실행 취소 · Ctrl+Y / Ctrl+Shift+Z 다시 실행
   // 한글 입력 상태에서도 동작하도록 e.key가 아니라 물리 키(e.code)로 판정. 글자 입력 칸에 커서가 있으면 건드리지 않음.
   document.addEventListener('keydown', e => {
-    if (state.mode !== 'game' || e.altKey || e.metaKey) return;
+    if (!isMakerMode() || e.altKey || e.metaKey) return;
     const t = e.target;
     const typing = t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
       (t.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'color', 'button', 'file'].includes(t.type));
@@ -1860,18 +2635,37 @@
     }
   });
 
+  // 캐릭터 메이커: 지금 드로잉을 그림체 고정 레퍼런스로 저장
+  ch.drawToStyle.addEventListener('click', async () => {
+    if (!state.drawDirty) { g.drawStatus.textContent = '먼저 그림을 그리세요.'; return; }
+    await styleBank.add(dc.toDataURL('image/png'));
+    g.drawStatus.textContent = '그림체 레퍼런스로 저장했습니다.';
+  });
+  $('draw-to-outfit').addEventListener('click', async () => {
+    if (!state.drawDirty) { g.drawStatus.textContent = '먼저 그림을 그리세요.'; return; }
+    await outfitBank.add(dc.toDataURL('image/png'));
+    g.drawStatus.textContent = '복장 레퍼런스로 저장했습니다.';
+  });
+
   // ---- 프롬프트 조립 ----
   function readGameConfig() {
     const s = gameSys();
     const { w, h } = state.game.rect;
     const layout = state.game.layout;
     const n = gameCount();
+    const kind = state.mode === 'char' ? 'char' : 'cutscene';
     return {
+      kind,
+      pose: kind === 'char' ? selectedPose : '',
+      style: kind === 'char' ? styleBank.cfg() : { on: false },
+      outfit: kind === 'char' ? outfitBank.cfg() : { on: false },
+      framing: kind === 'char' ? framingEl.value : '',
+      faceSel: kind === 'char' ? { ...faceSel } : null,
       sysId: s.id, w, h, layout, n, grid: gameGrid(layout, n, w, h),
       dir: state.game.dir, frames: state.game.frames, variants: state.game.variants,
       motion: g.motion.value.trim(),
       transparent: g.transparent.checked, palette: g.palette.checked,
-      camera: readCam(),
+      camera: kind === 'char' ? { ...readCam(), on: false } : readCam(),   // 카메라는 컷신 메이커 전용
       prompt: g.prompt.value.trim(),
     };
   }
@@ -1880,7 +2674,12 @@
     const { r, c } = cfg.grid;
     const sheet = r * c > 1;
     const L = [];
-    L.push(`TASK TYPE: Create original in-game pixel-art graphics for a retro video game.`);
+    const isChar = cfg.kind === 'char';
+    L.push(isChar
+      ? (cfg.framing && cfg.framing !== 'full'
+        ? `TASK TYPE: Create an original pixel-art CHARACTER PORTRAIT for a retro video game (the kind shown in dialogue windows): one character, ${cfg.framing === 'face' ? 'face close-up' : 'from the chest up'}.`
+        : `TASK TYPE: Create an original in-game pixel-art CHARACTER sprite for a retro video game: one character, standing, full body.`)
+      : `TASK TYPE: Create original in-game pixel-art graphics for a retro video game.`);
     if (refs.editBase) {
       L.push(`An EDIT BASE image is provided: an existing asset already made for this exact target. Modify it ONLY as described in the ADDITIONAL REQUEST and keep everything else (design, colors, pose, layout, framing, cell arrangement) identical. If no change is requested, redraw it more faithfully to the system rules below.`);
     }
@@ -1890,6 +2689,11 @@
       `No anti-aliasing, no blur, no soft gradients, no detail finer than one grid pixel.`);
     const cam = cfg.camera && cfg.camera.on ? cfg.camera : null;
     if (cam) L.push(camPrompt(cam, sheet));
+    if (isChar && refs.style && (refs.style.images || refs.style.text)) L.push(stylePrompt(refs.style));
+    if (isChar && refs.outfit && (refs.outfit.images || refs.outfit.text)) L.push(outfitPrompt(refs.outfit));
+    if (isChar && refs.face) L.push(facePrompt(refs.face.sel, refs.face.sheet));
+    const pose = isChar && refs.pose ? poseById(cfg.pose) : null;
+    if (pose) L.push(posePrompt(pose, cfg));
     if (cfg.layout === 'anim') {
       const d = GAME_DIR[cfg.dir];
       L.push(`LAYOUT — ANIMATION SPRITE SHEET (MANDATORY): Create a COMPLETELY NEW image on a blank canvas: a player-character animation sprite sheet of EXACTLY ${cfg.n} frames in a grid of ${r} row(s) x ${c} column(s). ` +
@@ -1902,7 +2706,9 @@
         `All cells are equal in size and fill the canvas edge to edge. Each variation is a distinct in-game sprite (vary the outfit, armor, colors, weapons or equipment) while keeping the same body proportions, the same facing direction and the same pose, drawn at the same scale, centered in its cell, never crossing into a neighboring cell. ` +
         `Exactly ${cfg.n} sprites — no empty or merged cells.`);
     } else if (!refs.editBase) {
-      L.push(cam
+      L.push(isChar
+        ? `LAYOUT: ${(CHAR_FRAMING[cfg.framing] || CHAR_FRAMING.full).layout}`
+        : cam
         ? `LAYOUT: exactly ONE subject, composed purely by the CAMERA & SHOT rules above — it does NOT need to be centered, fully visible or evenly framed.`
         : `LAYOUT: exactly ONE subject, centered, the whole subject visible (full body for characters), filling about 85% of the canvas with an even margin.`);
     }
@@ -1916,7 +2722,8 @@
       L.push(`The DESIGN SKETCH is the user's own drawing: follow its silhouette, shapes, pose and composition closely as the primary design source; its fill colors indicate the intended colors. Any exaggerated perspective, foreshortening, close-up cropping or distorted proportions in the sketch are INTENTIONAL — keep them at full strength; do not normalize them, zoom out, or re-fit the subject into the frame. Turn it into finished pixel art — do not keep the sketchy lines.`);
     }
     if (!cfg.prompt && !refs.attach && !refs.sketch && !refs.editBase) {
-      L.push(`SUBJECT: a generic character suitable for this system.`);
+      L.push(isChar ? `SUBJECT: an original character of your own design that suits this system${refs.style && (refs.style.images || refs.style.text) ? ' and the locked style' : ''}.`
+        : `SUBJECT: a generic character suitable for this system.`);
     }
     if (cfg.prompt) {
       L.push(`ADDITIONAL REQUEST (lower priority than every rule above — if it conflicts with them, the rules above win): ${cfg.prompt}`);
@@ -2055,15 +2862,126 @@
 
   // ---- 검증 · 실행 ----
   function validateGame() {
+    if (state.mode === 'dress') return validateDress();
     if (!state.apiKey) return 'API 키를 먼저 입력·저장하세요.';
     const hasImg = !!state.currentImage || state.gameAttach.length > 0 || drawCount() > 0;
-    if (!g.prompt.value.trim() && !hasImg) return '게임 그래픽: 자유 프롬프트를 쓰거나 이미지(대상·첨부·드로잉)를 넣으세요.';
+    const charOk = state.mode === 'char' && (poseCount() > 0 || selectedFaceParts().length > 0 || [styleBank, outfitBank].some(b => { const x = b.send(); return x.images.length > 0 || !!x.text; }));
+    if (!g.prompt.value.trim() && !hasImg && !charOk) return state.mode === 'char'
+      ? '캐릭터 메이커: 자유 프롬프트·이미지·자세·그림체·복장·얼굴 부품 중 하나는 지정하세요.'
+      : '컷신 메이커: 자유 프롬프트를 쓰거나 이미지(대상·첨부·드로잉)를 넣으세요.';
     if (state.game.layout === 'anim' && !g.motion.value.trim()) return '애니메이션 시트: 동작을 입력하세요.';
-    if (gameImageCount() > GAME_MAX_IMAGES) return `이미지는 대상·첨부·드로잉 합쳐 최대 ${GAME_MAX_IMAGES}장입니다.`;
+    if (gameImageCount() > GAME_MAX_IMAGES) return `이미지는 대상·첨부·드로잉${state.mode === 'char' ? '·자세·그림체·복장·부품 시트' : ''} 합쳐 최대 ${GAME_MAX_IMAGES}장입니다 (지금 ${gameImageCount()}장).`;
     return null;
   }
 
+  // ====== 캐릭터 커스텀 (옷 갈아입히기): 대상 이미지 = 베이스 캐릭터, 켜진 복장을 입힘 ======
+  const dressEl = { each: $('dress-each'), size: $('dress-size'), keepPixel: $('dress-keep-pixel'), info: $('dress-info') };
+  try {
+    const o = JSON.parse(localStorage.getItem('nb_dress_opts') || '{}');
+    if (o.each) dressEl.each.value = o.each;
+    if (o.size) dressEl.size.value = o.size;
+    if (typeof o.keepPixel === 'boolean') dressEl.keepPixel.checked = o.keepPixel;
+  } catch {}
+  [dressEl.each, dressEl.size, dressEl.keepPixel].forEach(x => x.addEventListener('change', () => {
+    try { localStorage.setItem('nb_dress_opts', JSON.stringify({ each: dressEl.each.value, size: dressEl.size.value, keepPixel: dressEl.keepPixel.checked })); } catch {}
+  }));
+  // 실행 단위: 하나씩이면 켜진 복장마다 1회, 합치기면 1회
+  function dressSets() {
+    const act = outfitBank.active();
+    const ob = outfitBank.el;
+    if (!ob.on.checked || !act.length) return [];
+    return dressEl.each.value === 'each' ? act.map(r => [r]) : [act];
+  }
+  function validateDress() {
+    if (!state.apiKey) return 'API 키를 먼저 입력·저장하세요.';
+    if (!state.currentImage) return '캐릭터 커스텀: 베이스 캐릭터 이미지를 위 대상 이미지로 올리세요.';
+    const sets = dressSets();
+    if (!sets.length && !g.prompt.value.trim()) return '캐릭터 커스텀: 8. 복장 레퍼런스를 켜고 복장을 하나 이상 켜거나, 자유 프롬프트에 입힐 옷을 쓰세요.';
+    const imgs = outfitBank.el.mode.value === 'text' ? 0 : Math.max(0, ...sets.map(s => s.length));
+    if (1 + imgs > GAME_MAX_IMAGES) return `베이스 1장 + 복장 이미지는 최대 ${GAME_MAX_IMAGES}장입니다. 켜진 복장을 줄이세요.`;
+    return null;
+  }
+  function dressPrompt(set, sendImages, notes, color, extra) {
+    const L = [];
+    L.push(`TASK TYPE: OUTFIT CHANGE (dress-up) of an existing character.`);
+    L.push(`The BASE CHARACTER image is the character to keep. Redraw the SAME character in the SAME image: identical face, facial features and expression, hairstyle and hair color, skin tone, body type and proportions, pose, camera angle, framing, art style, line work, shading, resolution/pixel density and background. ` +
+      `Change ONLY the clothing and carried gear as described below. Parts of the body that the new outfit covers or reveals should be drawn naturally for that same body.`);
+    if (dressEl.keepPixel.checked) L.push(`If the base character is pixel art, keep exactly the same pixel size/density, palette character and rendering rules — the new outfit must look drawn by the same pixel artist at the same resolution.`);
+    if (set.length) {
+      L.push(`NEW OUTFIT & GEAR (MANDATORY): ` + (sendImages
+        ? `put on the character exactly the outfit and personal equipment shown in the ${set.length} OUTFIT REFERENCE image(s)`
+        : `put on the character the outfit and personal equipment described in the notes below`) +
+        ` — clothing, armor, headwear, footwear, accessories, AND personal weapons and carried gear (weapons held or sheathed/holstered, shields, backpacks, bags, pouches, belts). ` +
+        `Replace the base character's current outfit and gear with these${set.length > 1 ? ' (combine all of them into one coherent outfit)' : ''}. Keep each item's shape, layering, length, pattern and position on the body (which side, worn or held). Do not add other major items. ` +
+        (sendImages ? `From the outfit references take ONLY the outfit and gear — never their person's face, hair, body, pose, art style or background; convert the outfit into the base character's art style.` : ''));
+      if (notes) L.push(`OUTFIT NOTES${sendImages ? ' (per reference image, same numbering)' : ''}:\n${notes}`);
+      L.push(color
+        ? `Outfit colors: keep the colors of the outfit reference${set.length > 1 ? 's' : ''}, adapted to the base image's palette and lighting.`
+        : `Outfit colors: do NOT copy the reference colors — keep the designs and choose colors that suit the base character.`);
+    }
+    if (extra) L.push(`ADDITIONAL REQUEST (lower priority than keeping the base character identical): ${extra}`);
+    L.push(`FINAL CHECK: it must be unmistakably the same character as the BASE CHARACTER image, just wearing different clothes. No text, labels, frames or extra characters.`);
+    return L.join('\n\n');
+  }
+  async function runDress() {
+    running = true;
+    stopRequested = false;
+    els.runBtn.disabled = true;
+    const base = state.currentImage;
+    const sendImages = outfitBank.el.mode.value !== 'text';
+    const textOn = outfitBank.el.mode.value !== 'image';
+    const color = outfitBank.el.color.checked;
+    const extra = g.prompt.value.trim();
+    let sets = dressSets();
+    if (!sets.length) sets = [[]];   // 복장 없이 자유 프롬프트만
+    const size = dressEl.size.value;
+    const ar = nearestAspectRatio(base.width, base.height, GAME_AR);
+    if (sets.length > 1) { els.stopBtn.disabled = false; els.stopBtn.classList.remove('hidden'); }
+    let ok = 0;
+    const errors = [];
+    try {
+      for (let i = 0; i < sets.length; i++) {
+        if (stopRequested) break;
+        const set = sets[i];
+        const names = set.map((r, k) => r.name || `복장${k + 1}`);
+        setStatus(`<span class="spinner"></span>옷 입히는 중...` + (sets.length > 1 ? ` (${i + 1}/${sets.length}: ${escapeHtml(names.join('+'))})` : ''), '');
+        try {
+          const input = [{ type: 'text', text: 'BASE CHARACTER — keep this exact character, change only the outfit:' }, { type: 'image', mime_type: base.mimeType, data: base.data }];
+          if (sendImages) set.forEach((r, k) => {
+            input.push({ type: 'text', text: `OUTFIT REFERENCE ${k + 1}${r.name ? ` "${r.name}"` : ''} — outfit and gear only (ignore its person, pose and art style):` });
+            input.push({ type: 'image', mime_type: r.mimeType, data: r.data });
+          });
+          const notes = textOn ? outfitBank.notesFor(set, sendImages) : '';
+          const promptText = dressPrompt(set, sendImages, notes, color, extra);
+          input.push({ type: 'text', text: promptText });
+          const step = makeStep('dress', extra,
+            (set.length ? `복장: ${names.join(' + ')}` : '복장 레퍼런스 없음') + ` · ${size}` + (sendImages ? '' : ' · 글로만') + (color ? '' : ' · 색상 새로'), promptText);
+          const out = await requestInteraction({
+            model: MODEL_ID, input,
+            response_format: { type: 'image', mime_type: 'image/png', aspect_ratio: ar, image_size: size },
+          }, '캐릭터 커스텀');
+          addResult({ dataURL: out.dataURL, b64: out.b64, mimeType: out.mime || 'image/png', taskKey: 'dress',
+            srcName: baseName(names.join('+') || '커스텀'), history: withHistory(base, step) });
+          ok++;
+        } catch (e) {
+          console.error(e);
+          errors.push(e.message || String(e));
+        }
+      }
+      const left = sets.length - ok - errors.length;
+      if (!ok) setStatus('실패: ' + escapeHtml(errors[0] || '중지됨'), 'error');
+      else setStatus(`완료 — ${ok}벌 입힘` +
+        (errors.length ? ` · 실패 ${errors.length} (${escapeHtml(errors[0])})` : '') +
+        (left ? ` · 중지됨, ${left}벌 생략` : ''), errors.length ? 'error' : 'success');
+    } finally {
+      running = false;
+      els.runBtn.disabled = false;
+      els.stopBtn.classList.add('hidden');
+    }
+  }
+
   async function runGame() {
+    if (state.mode === 'dress') return runDress();
     running = true;
     els.runBtn.disabled = true;
     const cfg = readGameConfig();
@@ -2072,7 +2990,7 @@
     setStatus(`<span class="spinner"></span>${escapeHtml(s.name)} 그래픽 생성 중...`, '');
     try {
       const input = [];
-      const refs = { editBase: false, attach: 0, sketch: false };
+      const refs = { editBase: false, attach: 0, sketch: false, pose: false, style: null, outfit: null, face: null };
       const pushImg = (label, mime, data) => {
         input.push({ type: 'text', text: label });
         input.push({ type: 'image', mime_type: mime, data });
@@ -2094,15 +3012,44 @@
         refs.sketch = true;
         pushImg("DESIGN SKETCH — the user's own drawing:", 'image/png', dc.toDataURL('image/png').split(',')[1]);
       }
+      if (cfg.kind === 'char') {
+        const pose = poseCount() ? poseById(cfg.pose) : null;
+        if (pose) {
+          refs.pose = true;
+          pushImg('POSE REFERENCE — stick-figure skeleton of the required pose (not to be drawn):', 'image/png', poseImageB64(pose));
+        }
+        const st = styleBank.send();
+        if (st.images.length || st.text) {
+          refs.style = { images: st.images.length, text: st.text, color: st.color };
+          st.images.forEach((r, i) => pushImg(`STYLE REFERENCE ${i + 1} — art style only (do not copy its content):`, r.mimeType, r.data));
+        }
+        const ot = outfitBank.send();
+        if (ot.images.length || ot.text) {
+          refs.outfit = { images: ot.images.length, text: ot.text, color: ot.color };
+          ot.images.forEach((r, i) => pushImg(`OUTFIT REFERENCE ${i + 1} — clothing and carried gear to put on the character (ignore its face, body, pose and art style):`, r.mimeType, r.data));
+        }
+        const fsel = selectedFaceParts();
+        if (fsel.length) {
+          const sheet = await buildFaceSheet(fsel);
+          refs.face = { sel: fsel, sheet };
+          pushImg("FACE PARTS SHEET — the user's own line drawings of this character's facial features (numbered cells):", 'image/png', sheet.b64);
+        }
+      }
       const promptText = buildGamePrompt(cfg, refs);
       input.push({ type: 'text', text: promptText });
       const dirKo = { up: '상', down: '하', left: '좌', right: '우' }[cfg.dir];
       const layoutKo = cfg.layout === 'anim' ? `애니메이션 ${cfg.n}프레임 (${cfg.motion}, ${dirKo})`
         : cfg.layout === 'variants' ? `디자인 ${cfg.n}종` : '단일';
       const imgKo = [refs.editBase && '수정 대상', refs.attach && `첨부 ${refs.attach}`, refs.sketch && '드로잉'].filter(Boolean).join('·');
-      const step = makeStep('game', cfg.prompt,
+      const poseKo = refs.pose ? ` · 자세: ${poseById(cfg.pose).ko}` : '';
+      const styleKo = refs.style ? ` · 그림체 고정: ${[refs.style.images && `이미지 ${refs.style.images}장`, refs.style.text && '글'].filter(Boolean).join('+')}${refs.style.color ? '·색감' : ''}` : '';
+      const outfitKo = refs.outfit ? ` · 복장: ${[refs.outfit.images && `이미지 ${refs.outfit.images}장`, refs.outfit.text && '글'].filter(Boolean).join('+')}${refs.outfit.color ? '·색상' : ''}` : '';
+      const faceKo = refs.face ? ` · 얼굴 부품: ${refs.face.sel.map(f => f.cat.ko + (f.part.name ? `(${f.part.name})` : '')).join(', ')}` : '';
+      const framingKo = cfg.kind === 'char' && cfg.framing !== 'full' ? ` · 구도: ${CHAR_FRAMING[cfg.framing].ko}` : '';
+      const taskKey = cfg.kind === 'char' ? 'char' : 'game';
+      const step = makeStep(taskKey, cfg.prompt,
         `${s.name} · ${cfg.w}×${cfg.h} · ${layoutKo}` + (cfg.transparent ? ' · 투명' : '') + (cfg.palette ? ' · 팔레트 제한' : '') +
-        (cfg.camera.on ? ` · 카메라: ${camSummaryKo(cfg.camera)}` : '') +
+        (cfg.camera.on ? ` · 카메라: ${camSummaryKo(cfg.camera)}` : '') + framingKo + poseKo + styleKo + outfitKo + faceKo +
         (imgKo ? ` · 이미지: ${imgKo}` : ''), promptText);
       const raw = await requestInteraction({
         model: MODEL_ID,
@@ -2114,12 +3061,12 @@
           aspect_ratio: cfg.grid.ar,
           image_size: cfg.n > 1 ? '2K' : '1K',
         },
-      }, '게임 그래픽');
+      }, cfg.kind === 'char' ? '캐릭터 메이커' : '컷신 메이커');
       setStatus('<span class="spinner"></span>목표 크기로 가공 중...', '');
       const px = await pixelize(raw.dataURL, cfg);
       const sheet = cfg.n > 1;
       addResult({
-        dataURL: px.dataURL, b64: px.b64, mimeType: 'image/png', taskKey: 'game', pixel: true,
+        dataURL: px.dataURL, b64: px.b64, mimeType: 'image/png', taskKey, pixel: true,
         srcName: `${s.file}_${cfg.w}x${cfg.h}` + (sheet ? `_${cfg.layout === 'anim' ? '애니' : '디자인'}${cfg.n}` : ''),
         rawDataURL: raw.dataURL, rawB64: raw.b64, rawMime: raw.mime,
         gameCfg: cfg,
@@ -2148,7 +3095,15 @@
     setGameFrames(cfg.frames);
     setGameVariants(cfg.variants);
     g.motion.value = cfg.motion || '';
-    setCam(cfg.camera || { ...readCam(), on: false });   // 카메라 기능 이전 결과는 카메라만 끔
+    if (cfg.kind === 'char') {
+      setPose(cfg.pose || '');
+      styleBank.applyCfg(cfg.style);
+      outfitBank.applyCfg(cfg.outfit);
+      if (cfg.framing && CHAR_FRAMING[cfg.framing]) { framingEl.value = cfg.framing; renderFraming(); }
+      if (cfg.faceSel) { faceSel = { ...cfg.faceSel }; saveFaceSel(); renderFaceParts(); }
+    } else {
+      setCam(cfg.camera || { ...readCam(), on: false });   // 카메라 기능 이전 결과는 카메라만 끔
+    }
     setGameLayout(cfg.layout);
     setGameSizeCentered(cfg.w, cfg.h);
   }
@@ -2160,6 +3115,12 @@
     setGameSizeCentered(p ? p.w : 32, p ? p.h : 32);
   }
   renderPresets();
+  setPose(selectedPose);
+  renderFraming();
+  // 자유 프롬프트도 새로고침 후 남도록 저장 (컷신·캐릭터 메이커 공용 칸)
+  try { g.prompt.value = localStorage.getItem('nb_game_prompt') || ''; } catch {}
+  g.prompt.addEventListener('input', () => { try { localStorage.setItem('nb_game_prompt', g.prompt.value); } catch {} });
+  document.querySelectorAll('.mode-sec[data-only]').forEach(el => el.classList.toggle('hidden', !el.dataset.only.split(' ').includes(state.mode)));
   renderGameAttach();
 
 
@@ -2830,6 +3791,7 @@
       const card = document.createElement('div');
       card.className = 'result-card';
       card.innerHTML = `
+        ${r.rawDataURL ? `<div class="result-tabs"><button data-view="px" class="active">목표 px</button><button data-view="raw">AI 원본</button></div>` : ''}
         <img src="${r.dataURL}" alt="결과 이미지" data-act="zoom"${r.pixel ? ' class="pixel checker"' : ''}>
         <div class="meta"><span class="label">${r.label}</span><span data-src></span> · ${formatTs(r.ts)}<span data-dim></span></div>
         <div class="card-history hidden" data-hist></div>
@@ -2859,8 +3821,22 @@
       const dimEl = card.querySelector('[data-dim]');
       if (r.srcName) card.querySelector('[data-src]').textContent = ` · ${r.srcName}`;
       const showDim = () => { dimEl.textContent = ` · ${imgEl.naturalWidth} × ${imgEl.naturalHeight}`; };
-      if (imgEl.complete && imgEl.naturalWidth) showDim(); else imgEl.addEventListener('load', showDim);
-      imgEl.addEventListener('click', () => showLightbox(r.dataURL, r.pixel));
+      imgEl.addEventListener('load', showDim);
+      if (imgEl.complete && imgEl.naturalWidth) showDim();
+      // 도트 결과: 목표 px 축소본 / AI 원본 탭 전환 (보기만 바뀜, 다운로드 버튼은 각각 그대로)
+      let view = 'px';
+      if (r.rawDataURL) {
+        const tabs = card.querySelector('.result-tabs');
+        tabs.addEventListener('click', e => {
+          const b = e.target.closest('[data-view]');
+          if (!b || b.dataset.view === view) return;
+          view = b.dataset.view;
+          [...tabs.children].forEach(x => x.classList.toggle('active', x === b));
+          imgEl.src = view === 'raw' ? r.rawDataURL : r.dataURL;
+          imgEl.classList.toggle('pixel', view === 'px' && !!r.pixel);
+        });
+      }
+      imgEl.addEventListener('click', () => view === 'raw' ? showLightbox(r.rawDataURL, false) : showLightbox(r.dataURL, r.pixel));
       card.querySelector('[data-act="download"]').addEventListener('click', () => downloadResult(r));
       card.querySelector('[data-act="next"]').addEventListener('click', () => promoteToInput(r));
       els.resultsContainer.appendChild(card);
@@ -2978,7 +3954,11 @@
     if (r.rawDataURL) {
       // 게임 결과: 축소본이 아니라 원본 AI 출력을 넘김 (작은 도트를 모델에 보내면 결과가 망가짐) + 생성 당시 설정 복원
       setCurrentImage({ data: r.rawB64, mimeType: r.rawMime, dataURL: r.rawDataURL, fromGame: true, history: r.history || [] });
-      if (r.gameCfg) applyGameCfg(r.gameCfg);
+      if (r.gameCfg) {
+        // 메이커 화면에 있으면 결과를 만든 메이커로 옮김 (일반 작업 화면이면 그대로 — 요소 삭제 등으로 넘기는 경우)
+        if (isMakerMode()) setMode(r.gameCfg.kind === 'char' ? 'char' : 'game');
+        applyGameCfg(r.gameCfg);
+      }
     } else {
       setCurrentImage({ data: r.b64, mimeType: r.mimeType, dataURL: r.dataURL, history: r.history || [] });
     }
