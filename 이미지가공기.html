@@ -377,6 +377,7 @@
       </div>
       <div style="margin-top: 8px; display:flex; gap:6px;">
         <button id="change-image-btn">다른 이미지 선택</button>
+        <button id="clear-image-btn" class="danger" title="대상 이미지를 비웁니다 (드로잉·프롬프트만으로 작업할 때)">대상 이미지 지우기</button>
         <span class="hint" id="image-info"></span>
       </div>
       <details id="history-box" class="history-box hidden">
@@ -773,6 +774,7 @@
     uploadZone: $('upload-zone'),
     fileInput: $('file-input'),
     imageArea: $('image-area'),
+    clearImageBtn: $('clear-image-btn'),
     imageStage: $('image-stage'),
     previewImg: $('preview-img'),
     maskCanvas: $('mask-canvas'),
@@ -922,6 +924,20 @@
     renderGameAttach();
     renderTargetHistory();
   }
+  // 대상 이미지 비우기 — 모든 탭 공통. 드로잉·프롬프트·첨부만으로 작업할 때 사용
+  function clearCurrentImage() {
+    state.currentImage = null;
+    els.previewImg.onload = null;
+    els.previewImg.removeAttribute('src');
+    clearMask();
+    els.imageInfo.textContent = '';
+    els.imageArea.classList.add('hidden');
+    els.uploadZone.classList.remove('hidden');
+    renderGameAttach();
+    renderTargetHistory();
+    setStatus('대상 이미지를 지웠습니다.');
+  }
+  els.clearImageBtn.addEventListener('click', clearCurrentImage);
   els.uploadZone.addEventListener('click', () => els.fileInput.click());
   els.changeImageBtn.addEventListener('click', () => els.fileInput.click());
   els.fileInput.addEventListener('change', e => {
