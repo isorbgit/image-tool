@@ -821,6 +821,31 @@
       </div>
     </div>
 
+    <!-- 색감 참고 (2026-12-20): 모든 모드 공용 — 업스케일링·요소 삭제 탭에서는 숨김 -->
+    <div id="color-ref-area" class="option-panel color-ref-panel">
+      <div class="section-title" style="margin:0;">색감 참고 <span id="color-count" style="text-transform:none;"></span></div>
+      <div class="hint">색감의 참고가 될 이미지를 넣으면 <b>색감만</b>(색 구성·채도·밝기·대비·따뜻함/차가움·그림자 색) 따르도록 전달합니다. 그림·구도·피사체·그림체는 따라 하지 않습니다. 이 브라우저에 계속 저장되고, 썸네일을 누르면 이미지별로 켜고 끕니다. 일반 작업(캡처 복원·형태 변형·스타일 변경·이미지 생성)·컷신 메이커·캐릭터 메이커·캐릭터 커스텀 공통.</div>
+      <div class="option-row">
+        <label><input type="checkbox" id="color-on"> 색감 참고 사용</label>
+      </div>
+      <div id="color-list" class="extra-img-list"></div>
+      <div id="color-add-zone" class="upload-zone" style="padding:12px;">
+        <strong>색감 참고 이미지 추가 (+, 여러 장 선택 가능)</strong>
+        <input type="file" id="color-input" accept="image/*" multiple hidden>
+      </div>
+      <div class="option-row">
+        <label>전달 방식:</label>
+        <select id="color-mode">
+          <option value="both">이미지 + 분석 글 (권장)</option>
+          <option value="image">이미지만</option>
+          <option value="text">분석 글만 (영향 약하게)</option>
+        </select>
+        <button id="color-analyze" title="켜진 참고 이미지를 나노 바나나에게 보여주고 색감을 글로 분석받습니다">색감 분석 (글)</button>
+        <span class="hint" id="color-status"></span>
+      </div>
+      <textarea id="color-text" placeholder="COLOR: (색감 설명 — 분석 버튼으로 채우거나 직접 쓰기. 비워 두면 이미지만 전송)" style="min-height:60px;"></textarea>
+    </div>
+
     <!-- Run bar -->
     <div class="run-bar">
       <button id="run-btn" class="primary">실행</button>
@@ -1268,10 +1293,11 @@
   function selectTask(task) {
     state.currentTask = task;
     state.taskByMode[state.mode] = task;
-    document.querySelectorAll('.option-panel').forEach(p => p.classList.add('hidden'));
+    document.querySelectorAll('.option-panel[data-panel]').forEach(p => p.classList.add('hidden'));
     document.querySelector(`.option-panel[data-panel="${task}"]`).classList.remove('hidden');
     updateMaskCanvasState();
     updateRunBtnLabel();
+    if (colorBank) colorBank.render();   // 색감 참고 영역 표시·전송 여부가 작업에 따라 달라짐
   }
   function bindTaskTabs(container) {
     container.addEventListener('click', e => {
@@ -1286,6 +1312,7 @@
 
   // 컷신 메이커('game')·캐릭터 메이커('char')는 탭 없이 같은 단일 패널('game') — 모드 전환 시 작업 선택 영역을 숨기고,
   // 패널 안의 모드별 섹션(.mode-sec[data-only])만 바꿔 보여줌
+  let colorBank = null;   // 색감 참고 (아래 createRefBank로 만듦)
   const isMakerMode = (m = state.mode) => m === 'game' || m === 'char' || m === 'dress';
   function setMode(mode) {
     if (mode === state.mode) return;
@@ -1942,24 +1969,26 @@
       mode: $p('mode'), analyze: $p('analyze'), status: $p('status'), text: $p('text'),
     };
     const bank = { refs: [], el, name: p.name };
+    const colorOn = () => el.color ? el.color.checked : true;   // 색 참조 체크칸이 없는 묶음(색감 참고)은 항상 켬
+    const applies = p.applies || (() => (p.modes || ['char']).includes(state.mode));
     const saveRefs = () => idb.set(p.dbKey, bank.refs).catch(e => { el.status.textContent = '저장 실패: ' + (e.message || e); });
     const saveOpts = () => {
-      try { localStorage.setItem(p.optsKey, JSON.stringify({ on: el.on.checked, color: el.color.checked, mode: el.mode.value, text: el.text ? el.text.value : '' })); } catch {}
+      try { localStorage.setItem(p.optsKey, JSON.stringify({ on: el.on.checked, color: colorOn(), mode: el.mode.value, text: el.text ? el.text.value : '' })); } catch {}
     };
     bank.saveOpts = saveOpts;
     try {
       const o = JSON.parse(localStorage.getItem(p.optsKey) || '{}');
       if (typeof o.on === 'boolean') el.on.checked = o.on;
-      if (typeof o.color === 'boolean') el.color.checked = o.color;
+      if (typeof o.color === 'boolean' && el.color) el.color.checked = o.color;
       if (['both', 'image', 'text'].includes(o.mode)) el.mode.value = o.mode;
       if (typeof o.text === 'string' && el.text) el.text.value = o.text;
     } catch {}
     bank.active = () => bank.refs.filter(r => r.on);
     // 이번 실행에 실제로 보낼 것 (캐릭터 메이커 · 사용 켬일 때만)
     bank.send = () => {
-      if (!(p.modes || ['char']).includes(state.mode) || !el.on.checked) return { images: [], text: '', color: el.color.checked };
+      if (!applies() || !el.on.checked) return { images: [], text: '', color: colorOn() };
       const mode = el.mode.value;
-      const strip = t => el.color.checked ? t : stripColorPara(t);
+      const strip = t => colorOn() ? t : stripColorPara(t);
       let text = '';
       if (mode !== 'image') {
         if (p.perItem) {
@@ -1970,11 +1999,11 @@
           text = raw ? strip(raw) : '';
         }
       }
-      return { images: mode === 'text' ? [] : bank.active(), text, color: el.color.checked };
+      return { images: mode === 'text' ? [] : bank.active(), text, color: colorOn() };
     };
     // 이미지별 이름·메모를 글로 (numbered = 이미지와 같은 번호로 짝지음)
     bank.notesFor = (list, numbered) => {
-      const strip = t => el.color.checked ? t : stripColorPara(t);
+      const strip = t => colorOn() ? t : stripColorPara(t);
       return list.map((r, i) => {
         const memo = strip((r.memo || '').trim());
         if (!r.name && !memo) return '';
@@ -2030,7 +2059,8 @@
       });
       const send = bank.send();
       el.count.textContent = `(저장 ${bank.refs.length}장 · 사용 ${bank.active().length}장` +
-        ((p.modes || ['char']).includes(state.mode) && el.on.checked ? ` · 전송: 이미지 ${send.images.length}장${send.text ? ' + 글' : ''}` : ' · 꺼짐') + ')';
+        (applies() && el.on.checked ? ` · 전송: 이미지 ${send.images.length}장${send.text ? ' + 글' : ''}` : ' · 꺼짐') + ')';
+      if (p.onRender) p.onRender();
       renderGameAttach();
     };
     bank.add = async dataURL => {
@@ -2042,15 +2072,15 @@
     bank.applyCfg = c => {
       if (!c) return;
       el.on.checked = !!c.on;
-      if (c.on) { el.color.checked = !!c.color; el.mode.value = c.mode || 'both'; }
+      if (c.on) { if (el.color) el.color.checked = !!c.color; el.mode.value = c.mode || 'both'; }
       saveOpts();
       bank.render();
     };
     bank.cfg = () => {
       const s = bank.send();
-      return el.on.checked ? { on: true, color: el.color.checked, mode: el.mode.value, images: s.images.length, text: s.text } : { on: false };
+      return el.on.checked ? { on: true, color: colorOn(), mode: el.mode.value, images: s.images.length, text: s.text } : { on: false };
     };
-    [el.on, el.color, el.mode].forEach(x => x.addEventListener('change', () => { saveOpts(); bank.render(); }));
+    [el.on, el.color, el.mode].filter(Boolean).forEach(x => x.addEventListener('change', () => { saveOpts(); bank.render(); }));
     if (el.text) el.text.addEventListener('input', saveOpts);
     const addFiles = files => [...files].filter(f => f.type.startsWith('image/')).forEach(f => readImageFile(f, im => bank.add(im.dataURL)));
     el.zone.addEventListener('click', () => el.input.click());
@@ -2117,7 +2147,35 @@
       `GEAR: personal weapons and carried equipment worn or held (sword, gun, shield, staff, holsters, sheaths, backpack, bags, pouches, belts, etc.) — what it is, its size relative to the body, and exactly where and how it is worn or held.\n` +
       `COLOR: the colors of each item.`,
   });
-  const renderRefBanks = () => { styleBank.render(); outfitBank.render(); renderFaceParts(); };
+  // 색감 참고 (2026-12-20): 모든 모드 공용. 일반 작업은 업스케일링·요소 삭제에선 쓰지 않음.
+  const COLOR_REF_TASKS = ['restore', 'reshape', 'restyle', 'generate'];
+  const colorRefApplies = () => isMakerMode() || COLOR_REF_TASKS.includes(state.currentTask);
+  colorBank = createRefBank({
+    prefix: 'color', dbKey: 'colorRefs', optsKey: 'nb_color_ref', name: '색감', modes: ['general', 'game', 'char', 'dress'],
+    applies: colorRefApplies,
+    onRender: () => $('color-ref-area').classList.toggle('hidden', !colorRefApplies()),
+    analyzePrompt:
+      `These images are COLOR references. Describe ONLY their color palette and color grading, so that a completely different picture could be recolored to the same color feel. ` +
+      `Ignore what is depicted, the composition, the art style, line work and textures. Be concrete and visual.\n` +
+      `Answer in English, plain text, one paragraph starting with "COLOR:": dominant hues and secondary/accent hues (name them), overall saturation, brightness and value contrast, warm/cool bias, ` +
+      `how shadows and highlights are tinted, any overall color cast or grading (e.g. teal-orange, sepia, faded film), and typical colors for skin, sky/background and dark areas if visible.`,
+  });
+  // 색감 참고 프롬프트 — ctx: 'edit'(대상 이미지 수정) | 'new'(새로 그림) | 'pixel'(기종 색 제한 있음)
+  function colorRefPrompt(c, ctx) {
+    const L = [];
+    L.push(`COLOR REFERENCE (MANDATORY): ` + (c.images
+      ? `the ${c.images} COLOR REFERENCE image(s) define ONLY the colors of the result`
+      : `the color description below defines ONLY the colors of the result`) +
+      ` — match their overall palette (dominant and accent hues), saturation, brightness, value contrast, warm/cool balance, and the way shadows and highlights are tinted (color grading). ` +
+      `Take NOTHING else from ${c.images ? 'them' : 'it'}: not the subjects, objects, shapes, composition, art style, line work, textures, lighting direction or background content.` +
+      (ctx === 'edit' ? ` Apply the colors to the existing content without changing what is depicted or where it is; this overrides any instruction above to keep the original colors.` : '') +
+      (ctx === 'pixel' ? ` Adapt these colors to the target system's color limits (the system's color rules still win). If style or outfit references suggest other colors, this color reference wins.` : '') +
+      (ctx === 'dress' ? ` Recolor the whole character and image to this color feel while keeping everything else identical; this overrides the outfit color instruction.` : ''));
+    if (c.text) L.push(`COLOR DESCRIPTION${c.images ? ' (the same colors in words)' : ''}: ${c.text}`);
+    return L.join(' ');
+  }
+  const colorRefSummary = c => ` · 색감 참고: ${[c.images && `이미지 ${c.images}장`, c.text && '글'].filter(Boolean).join('+')}`;
+  const renderRefBanks = () => { styleBank.render(); outfitBank.render(); colorBank.render(); renderFaceParts(); };
 
   // ---- 구도 (캐릭터 메이커): 전신 / 상반신 포트레이트 / 얼굴 클로즈업 ----
   const CHAR_FRAMING_KEY = 'nb_char_framing';
@@ -2368,7 +2426,7 @@
     return state.mode === 'char' && poseById(selectedPose) && $('char-framing').value !== 'face' ? 1 : 0;
   }
   function gameImageCount() {
-    return (state.currentImage ? 1 : 0) + state.gameAttach.length + drawCount() + poseCount() + styleBank.send().images.length + outfitBank.send().images.length + (selectedFaceParts().length ? 1 : 0);
+    return (state.currentImage ? 1 : 0) + state.gameAttach.length + drawCount() + poseCount() + styleBank.send().images.length + outfitBank.send().images.length + (selectedFaceParts().length ? 1 : 0) + colorBank.send().images.length;
   }
   function renderGameAttach() {
     g.attachList.innerHTML = '';
@@ -2391,7 +2449,8 @@
       g.attachList.appendChild(item);
     });
     const used = gameImageCount();
-    const extra = state.mode === 'char' ? ` · 자세 ${poseCount()} · 그림체 ${styleBank.send().images.length} · 복장 ${outfitBank.send().images.length} · 얼굴 부품 ${selectedFaceParts().length ? 1 : 0}` : '';
+    const extra = (state.mode === 'char' ? ` · 자세 ${poseCount()} · 그림체 ${styleBank.send().images.length} · 복장 ${outfitBank.send().images.length} · 얼굴 부품 ${selectedFaceParts().length ? 1 : 0}` : '') +
+      (colorBank.send().images.length ? ` · 색감 ${colorBank.send().images.length}` : '');
     g.attachCount.textContent = `(${used}/${GAME_MAX_IMAGES}장 — 대상 ${state.currentImage ? 1 : 0} · 첨부 ${state.gameAttach.length} · 드로잉 ${drawCount()}${extra})`;
     g.attachZone.classList.toggle('hidden', used >= GAME_MAX_IMAGES);
   }
@@ -2675,6 +2734,7 @@
       pose: kind === 'char' ? selectedPose : '',
       style: kind === 'char' ? styleBank.cfg() : { on: false },
       outfit: kind === 'char' ? outfitBank.cfg() : { on: false },
+      color: colorBank.cfg(),
       framing: kind === 'char' ? framingEl.value : '',
       faceSel: kind === 'char' ? { ...faceSel } : null,
       sysId: s.id, w, h, layout, n, grid: gameGrid(layout, n, w, h),
@@ -2708,6 +2768,7 @@
     if (isChar && refs.style && (refs.style.images || refs.style.text)) L.push(stylePrompt(refs.style));
     if (isChar && refs.outfit && (refs.outfit.images || refs.outfit.text)) L.push(outfitPrompt(refs.outfit));
     if (isChar && refs.face) L.push(facePrompt(refs.face.sel, refs.face.sheet));
+    if (refs.color) L.push(colorRefPrompt(refs.color, 'pixel'));
     const pose = isChar && refs.pose ? poseById(cfg.pose) : null;
     if (pose) L.push(posePrompt(pose, cfg));
     if (cfg.layout === 'anim') {
@@ -2914,7 +2975,8 @@
     const sets = dressSets();
     if (!sets.length && !g.prompt.value.trim()) return '캐릭터 커스텀: 8. 복장 레퍼런스를 켜고 복장을 하나 이상 켜거나, 자유 프롬프트에 입힐 옷을 쓰세요.';
     const imgs = outfitBank.el.mode.value === 'text' ? 0 : Math.max(0, ...sets.map(s => s.length));
-    if (1 + imgs > GAME_MAX_IMAGES) return `베이스 1장 + 복장 이미지는 최대 ${GAME_MAX_IMAGES}장입니다. 켜진 복장을 줄이세요.`;
+    const cimgs = colorBank.send().images.length;
+    if (1 + imgs + cimgs > GAME_MAX_IMAGES) return `베이스 1장 + 복장 이미지${cimgs ? ' + 색감 참고 이미지' : ''}는 최대 ${GAME_MAX_IMAGES}장입니다. 켜진 이미지를 줄이세요.`;
     return null;
   }
   function dressPrompt(set, sendImages, notes, color, extra) {
@@ -2948,6 +3010,8 @@
     const textOn = outfitBank.el.mode.value !== 'image';
     const color = outfitBank.el.color.checked;
     const extra = g.prompt.value.trim();
+    const ct = colorBank.send();
+    const colorRef = ct.images.length || ct.text ? { images: ct.images.length, text: ct.text } : null;
     let sets = dressSets();
     if (!sets.length) sets = [[]];   // 복장 없이 자유 프롬프트만
     const size = dressEl.size.value;
@@ -2968,10 +3032,15 @@
             input.push({ type: 'image', mime_type: r.mimeType, data: r.data });
           });
           const notes = textOn ? outfitBank.notesFor(set, sendImages) : '';
-          const promptText = dressPrompt(set, sendImages, notes, color, extra);
+          ct.images.forEach((r, k) => {
+            input.push({ type: 'text', text: `COLOR REFERENCE ${k + 1} — colors and color grading only (do not copy its content or style):` });
+            input.push({ type: 'image', mime_type: r.mimeType, data: r.data });
+          });
+          let promptText = dressPrompt(set, sendImages, notes, color, extra);
+          if (colorRef) promptText = promptText.replace(/\n\nFINAL CHECK:/, `\n\n${colorRefPrompt(colorRef, 'dress')}\n\nFINAL CHECK:`);
           input.push({ type: 'text', text: promptText });
           const step = makeStep('dress', extra,
-            (set.length ? `복장: ${names.join(' + ')}` : '복장 레퍼런스 없음') + ` · ${size}` + (sendImages ? '' : ' · 글로만') + (color ? '' : ' · 색상 새로'), promptText);
+            (set.length ? `복장: ${names.join(' + ')}` : '복장 레퍼런스 없음') + ` · ${size}` + (sendImages ? '' : ' · 글로만') + (color ? '' : ' · 색상 새로') + (colorRef ? colorRefSummary(colorRef) : ''), promptText);
           const out = await requestInteraction({
             model: MODEL_ID, input,
             response_format: { type: 'image', mime_type: 'image/png', aspect_ratio: ar, image_size: size },
@@ -3006,7 +3075,7 @@
     setStatus(`<span class="spinner"></span>${escapeHtml(s.name)} 그래픽 생성 중...`, '');
     try {
       const input = [];
-      const refs = { editBase: false, attach: 0, sketch: false, pose: false, style: null, outfit: null, face: null };
+      const refs = { editBase: false, attach: 0, sketch: false, pose: false, style: null, outfit: null, face: null, color: null };
       const pushImg = (label, mime, data) => {
         input.push({ type: 'text', text: label });
         input.push({ type: 'image', mime_type: mime, data });
@@ -3051,6 +3120,11 @@
           pushImg("FACE PARTS SHEET — the user's own line drawings of this character's facial features (numbered cells):", 'image/png', sheet.b64);
         }
       }
+      const ct = colorBank.send();
+      if (ct.images.length || ct.text) {
+        refs.color = { images: ct.images.length, text: ct.text };
+        ct.images.forEach((r, i) => pushImg(`COLOR REFERENCE ${i + 1} — colors and color grading only (do not copy its content or style):`, r.mimeType, r.data));
+      }
       const promptText = buildGamePrompt(cfg, refs);
       input.push({ type: 'text', text: promptText });
       const dirKo = { up: '상', down: '하', left: '좌', right: '우' }[cfg.dir];
@@ -3061,11 +3135,12 @@
       const styleKo = refs.style ? ` · 그림체 고정: ${[refs.style.images && `이미지 ${refs.style.images}장`, refs.style.text && '글'].filter(Boolean).join('+')}${refs.style.color ? '·색감' : ''}` : '';
       const outfitKo = refs.outfit ? ` · 복장: ${[refs.outfit.images && `이미지 ${refs.outfit.images}장`, refs.outfit.text && '글'].filter(Boolean).join('+')}${refs.outfit.color ? '·색상' : ''}` : '';
       const faceKo = refs.face ? ` · 얼굴 부품: ${refs.face.sel.map(f => f.cat.ko + (f.part.name ? `(${f.part.name})` : '')).join(', ')}` : '';
+      const colorKo = refs.color ? colorRefSummary(refs.color) : '';
       const framingKo = cfg.kind === 'char' && cfg.framing !== 'full' ? ` · 구도: ${CHAR_FRAMING[cfg.framing].ko}` : '';
       const taskKey = cfg.kind === 'char' ? 'char' : 'game';
       const step = makeStep(taskKey, cfg.prompt,
         `${s.name} · ${cfg.w}×${cfg.h} · ${layoutKo}` + (cfg.transparent ? ' · 투명' : '') + (cfg.palette ? ' · 팔레트 제한' : '') +
-        (cfg.camera.on ? ` · 카메라: ${camSummaryKo(cfg.camera)}` : '') + framingKo + poseKo + styleKo + outfitKo + faceKo +
+        (cfg.camera.on ? ` · 카메라: ${camSummaryKo(cfg.camera)}` : '') + framingKo + poseKo + styleKo + outfitKo + faceKo + colorKo +
         (imgKo ? ` · 이미지: ${imgKo}` : ''), promptText);
       const raw = await requestInteraction({
         model: MODEL_ID,
@@ -3103,6 +3178,7 @@
 
   // 게임 결과를 넘겨받을 때 생성 당시 설정을 되살림 (수정 작업이 같은 조건으로 다시 가공되도록)
   function applyGameCfg(cfg) {
+    if (cfg.color) colorBank.applyCfg(cfg.color);   // 색감 참고 기능 이전 결과는 그대로 둠
     if (GAME_SYSTEMS.some(s => s.id === cfg.sysId)) g.system.value = cfg.sysId;
     renderGameSystemInfo();
     g.transparent.checked = !!cfg.transparent;
@@ -3589,8 +3665,11 @@
       }
 
       let imgPayload = await preparePayloadImage();
-      const prompt = buildPrompt();
-      const step = generalStep(prompt);   // 보낸 시점의 입력값으로 이력 기록
+      const ct = colorBank.send();
+      const colorRef = ct.images.length || ct.text ? { images: ct.images.length, text: ct.text } : null;
+      const prompt = buildPrompt() + (colorRef ? '\n\n' + colorRefPrompt(colorRef, 'edit') : '');
+      const step = generalStep(prompt);
+      if (colorRef) step.summary = (step.summary ? step.summary : '') + colorRefSummary(colorRef);   // 보낸 시점의 입력값으로 이력 기록
       const reqParts = [];
       if (state.currentTask === 'reshape' && state.reshapeExtras.length) {
         // 형태 변형 + 참고 이미지: 대상/참고를 라벨로 구분해 함께 전송
@@ -3600,9 +3679,16 @@
           reqParts.push({ text: `REFERENCE IMAGE ${i + 1}:` });
           reqParts.push({ inlineData: { mimeType: ex.mimeType, data: ex.data } });
         });
+      } else if (colorRef && colorRef.images) {
+        reqParts.push({ text: 'TARGET IMAGE — the image to modify:' });
+        reqParts.push({ inlineData: { mimeType: imgPayload.mimeType, data: imgPayload.data } });
       } else {
         reqParts.push({ inlineData: { mimeType: imgPayload.mimeType, data: imgPayload.data } });
       }
+      ct.images.forEach((r, i) => {
+        reqParts.push({ text: `COLOR REFERENCE ${i + 1} — colors and color grading only (do not copy its content or style):` });
+        reqParts.push({ inlineData: { mimeType: r.mimeType, data: r.data } });
+      });
       reqParts.push({ text: prompt });
       const reqBody = { contents: [{ parts: reqParts }] };
       // upscale / restore(해상도 키우기): imageSize 기본값 1K가 출력 상한(16:9 → 1376×768)이
@@ -3655,7 +3741,16 @@
     const prompt = gen.prompt.value.trim();
     const ar = gen.ar.value, size = gen.size.value;
     const count = parseInt(gen.count.value, 10) || 1;
-    const step = makeStep('generate', prompt, `비율 ${ar} · ${size}` + (count > 1 ? ` · ${count}장 중` : ''), prompt);
+    const ct = colorBank.send();
+    const colorRef = ct.images.length || ct.text ? { images: ct.images.length, text: ct.text } : null;
+    const sendText = colorRef ? `${prompt}\n\n${colorRefPrompt(colorRef, 'new')}` : prompt;
+    const genParts = [];
+    ct.images.forEach((r, i) => {
+      genParts.push({ text: `COLOR REFERENCE ${i + 1} — colors and color grading only (do not copy its content or style):` });
+      genParts.push({ inlineData: { mimeType: r.mimeType, data: r.data } });
+    });
+    genParts.push({ text: sendText });
+    const step = makeStep('generate', prompt, `비율 ${ar} · ${size}` + (count > 1 ? ` · ${count}장 중` : '') + (colorRef ? colorRefSummary(colorRef) : ''), sendText);
     if (count > 1) {
       els.stopBtn.disabled = false;
       els.stopBtn.classList.remove('hidden');
@@ -3668,7 +3763,7 @@
         setStatus(`<span class="spinner"></span>이미지 생성 중...` + (count > 1 ? ` (${i + 1}/${count})` : ''), '');
         try {
           const out = await requestImage({
-            contents: [{ parts: [{ text: prompt }] }],
+            contents: [{ parts: genParts }],
             generationConfig: { imageConfig: { aspectRatio: ar, imageSize: size } },
           });
           addResult({ dataURL: out.dataURL, mimeType: out.mime, b64: out.b64, taskKey: 'generate', history: [step] });
