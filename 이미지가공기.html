@@ -197,7 +197,7 @@
   }
   .extra-img-item .remove-x:hover { background: var(--danger); opacity: 0.85; }
 
-  /* Upscale batch queue (업스케일링 일괄 처리) */
+  /* Batch queue (자유프롬프트·업스케일링 일괄 처리) */
   .queue-item .q-badge {
     position: absolute; left: 1px; right: 1px; bottom: 1px;
     font-size: 10px; line-height: 14px; text-align: center;
@@ -401,7 +401,7 @@
     <div id="upload-zone" class="upload-zone">
       <div><strong>이미지를 끌어다 놓거나 클릭해서 선택</strong></div>
       <div class="hint" style="margin-top:6px;">PNG / JPG / WebP</div>
-      <div class="hint">업스케일링 탭에서 여러 장을 올리면 일괄 처리 목록에 추가됩니다</div>
+      <div class="hint">자유프롬프트(일괄작업)·업스케일링 탭에서 여러 장을 올리면 일괄 처리 목록에 추가됩니다</div>
       <div class="hint">컷신·캐릭터 메이커에서는 첫 장이 대상 이미지(첨부 1), 나머지는 첨부로 들어갑니다 · 대상 이미지 없이도 실행 가능</div>
       <input type="file" id="file-input" accept="image/*" multiple hidden>
     </div>
@@ -439,6 +439,7 @@
     <div id="task-select-area">
       <div class="section-title">작업 선택</div>
       <div class="task-tabs" id="task-tabs-general">
+        <div class="task-tab" data-task="free">자유프롬프트(일괄작업)</div>
         <div class="task-tab active" data-task="upscale">업스케일링</div>
         <div class="task-tab" data-task="restore">캡처 복원</div>
         <div class="task-tab" data-task="reshape">형태 변형</div>
@@ -450,6 +451,37 @@
 
     <!-- Option panels -->
     <div id="options-container">
+      <!-- free: 자유 프롬프트 하나를 여러 이미지에 똑같이 적용 (2026-12-23) -->
+      <div class="option-panel hidden" data-panel="free">
+        <div class="section-title" style="margin:0;">공통 프롬프트 (모든 이미지에 똑같이 적용)</div>
+        <textarea id="free-prompt" placeholder="예: 배경을 해 질 녘 하늘로 바꾸고 인물은 그대로 유지해줘" style="min-height:90px;"></textarea>
+        <div class="hint">쓴 문구를 제약 문구 없이 그대로 보냅니다. 유지할 부분이 있으면 프롬프트에 함께 적어 주세요.</div>
+        <div class="option-row">
+          <label>비율:</label>
+          <select id="free-ar">
+            <option value="auto">이미지별 원본에 맞춤</option>
+          </select>
+          <label>해상도:</label>
+          <select id="free-size">
+            <option value="1K">1K</option>
+            <option value="2K" selected>2K</option>
+            <option value="4K">4K</option>
+            <option value="8K">8K</option>
+          </select>
+        </div>
+        <div class="section-title" style="margin:0;">일괄 처리 목록</div>
+        <div class="hint">목록의 이미지를 한 장씩 순서대로, 같은 프롬프트로 처리합니다. 목록이 비어 있으면 위 대상 이미지 1장만 처리합니다. 성공한 항목은 목록에서 빠지고 결과 이력에 쌓이며, 실패한 항목은 남아 있어 다시 실행할 수 있습니다.</div>
+        <div id="free-queue-list" class="extra-img-list"></div>
+        <div id="free-queue-add-zone" class="upload-zone" style="padding:12px;">
+          <strong>이미지 추가 (+, 여러 장 선택 가능)</strong>
+          <input type="file" id="free-queue-input" accept="image/*" multiple hidden>
+        </div>
+        <div class="option-row">
+          <button id="free-queue-add-current">현재 대상 이미지 추가</button>
+          <button id="free-queue-clear" class="danger">목록 비우기</button>
+          <span class="hint" id="free-queue-info"></span>
+        </div>
+      </div>
       <!-- upscale -->
       <div class="option-panel" data-panel="upscale">
         <div class="option-row">
@@ -824,7 +856,7 @@
     <!-- 색감 참고 (2026-12-20): 모든 모드 공용 — 업스케일링·요소 삭제 탭에서는 숨김 -->
     <div id="color-ref-area" class="option-panel color-ref-panel">
       <div class="section-title" style="margin:0;">색감 참고 <span id="color-count" style="text-transform:none;"></span></div>
-      <div class="hint">색감의 참고가 될 이미지를 넣으면 <b>색감만</b>(색 구성·채도·밝기·대비·따뜻함/차가움·그림자 색) 따르도록 전달합니다. 그림·구도·피사체·그림체는 따라 하지 않습니다. 이 브라우저에 계속 저장되고, 썸네일을 누르면 이미지별로 켜고 끕니다. 일반 작업(캡처 복원·형태 변형·스타일 변경·이미지 생성)·컷신 메이커·캐릭터 메이커·캐릭터 커스텀 공통.</div>
+      <div class="hint">색감의 참고가 될 이미지를 넣으면 <b>색감만</b>(색 구성·채도·밝기·대비·따뜻함/차가움·그림자 색) 따르도록 전달합니다. 그림·구도·피사체·그림체는 따라 하지 않습니다. 이 브라우저에 계속 저장되고, 썸네일을 누르면 이미지별로 켜고 끕니다. 일반 작업(자유프롬프트·캡처 복원·형태 변형·스타일 변경·이미지 생성)·컷신 메이커·캐릭터 메이커·캐릭터 커스텀 공통.</div>
       <div class="option-row">
         <label><input type="checkbox" id="color-on"> 색감 참고 사용</label>
       </div>
@@ -875,7 +907,7 @@
     currentTask: 'upscale',
     taskByMode: { general: 'upscale', game: 'game', char: 'game', dress: 'game' },
     reshapeExtras: [],    // 형태 변형 참고 이미지 (최대 3) [{ data, mimeType, dataURL }]
-    upscaleQueue: [],     // 업스케일 일괄 처리 목록 [{ data, mimeType, dataURL, width, height, name, status, error }]
+    queues: { free: [], upscale: [] },   // 작업별 일괄 처리 목록 [{ data, mimeType, dataURL, width, height, name, status, error }]
     // 게임 그래픽 작업: rect = 목표 해상도 사각형(기종 화면 px 좌표), layout = single | anim | variants
     game: { layout: 'single', dir: 'down', frames: 8, variants: 4, rect: { x: 0, y: 0, w: 32, h: 32 } },
     gameAttach: [],       // 게임 그래픽 첨부 [{ data, mimeType, dataURL }]
@@ -898,6 +930,7 @@
   const NATIVE_8K_MIN_INPUT_LONG = 2048;
 
   const TASK_LABELS = {
+    free: '자유프롬프트',
     upscale: '업스케일',
     restore: '복원',
     reshape: '형태변형',
@@ -976,12 +1009,6 @@
     upscaleTarget: $('upscale-target'),
     upscaleMethod: $('upscale-method'),
     upscaleHint: $('upscale-hint'),
-    upscaleQueueList: $('upscale-queue-list'),
-    upscaleQueueAddZone: $('upscale-queue-add-zone'),
-    upscaleQueueInput: $('upscale-queue-input'),
-    upscaleQueueAddCurrent: $('upscale-queue-add-current'),
-    upscaleQueueClear: $('upscale-queue-clear'),
-    upscaleQueueInfo: $('upscale-queue-info'),
     restoreLowlight: $('restore-lowlight'),
     restoreTarget: $('restore-target'),
     reshapePrompt: $('reshape-prompt'),
@@ -1075,12 +1102,12 @@
   function handleFile(file) {
     readImageFile(file, setCurrentImage);
   }
-  // 업스케일링 탭에서 여러 장이 들어오면 일괄 처리 목록으로,
+  // 일괄 처리 목록이 있는 탭(자유프롬프트·업스케일링)에서 여러 장이 들어오면 일괄 처리 목록으로,
   // 게임 그래픽 작업에서는 첫 장 = 대상 이미지, 나머지 = 첨부, 그 외에는 첫 장만 대상 이미지로
   function handleFiles(fileList) {
     const files = [...fileList];
-    if (files.length > 1 && state.currentTask === 'upscale') {
-      addFilesToUpscaleQueue(files);
+    if (files.length > 1 && imageQueues[state.currentTask]) {
+      imageQueues[state.currentTask].addFiles(files);
       return;
     }
     if (files[0]) handleFile(files[0]);
@@ -1200,7 +1227,7 @@
     [...e.dataTransfer.files].forEach(f => readImageFile(f, addReshapeExtra));
   });
 
-  // ====== Upscale batch queue (업스케일링 일괄 처리) ======
+  // ====== Batch queue (자유프롬프트·업스케일링 일괄 처리) ======
   const QUEUE_BADGE = { pending: '대기', running: '진행 중', error: '실패' };
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1209,84 +1236,93 @@
   function baseName(fileName) {
     return fileName.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_');
   }
-  function renderUpscaleQueue() {
-    els.upscaleQueueList.innerHTML = '';
-    state.upscaleQueue.forEach(q => {
-      const item = document.createElement('div');
-      item.className = `extra-img-item queue-item ${q.status}`;
-      item.title = q.name + (q.error ? `\n실패: ${q.error}` : '');
-      const img = document.createElement('img');
-      img.src = q.dataURL;
-      img.alt = q.name;
-      const badge = document.createElement('div');
-      badge.className = 'q-badge';
-      badge.textContent = QUEUE_BADGE[q.status];
-      item.appendChild(img);
-      item.appendChild(badge);
-      if (q.status !== 'running') {
-        const rm = document.createElement('button');
-        rm.className = 'remove-x';
-        rm.title = '제거';
-        rm.textContent = '×';
-        rm.addEventListener('click', () => {
-          state.upscaleQueue = state.upscaleQueue.filter(x => x !== q);
-          renderUpscaleQueue();
-        });
-        item.appendChild(rm);
-      }
-      els.upscaleQueueList.appendChild(item);
-    });
-    const n = state.upscaleQueue.length;
-    els.upscaleQueueInfo.textContent = n ? `${n}장 대기` : '';
-    updateRunBtnLabel();
-  }
-  async function addToUpscaleQueue(img, name) {
-    const im = new Image();
-    await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = img.dataURL; });
-    state.upscaleQueue.push({
-      data: img.data, mimeType: img.mimeType, dataURL: img.dataURL,
-      width: im.naturalWidth, height: im.naturalHeight,
-      name, status: 'pending', error: '',
-      history: img.history || [],   // 결과를 넘겨받은 이미지면 프롬프트 이력 유지
-    });
-    renderUpscaleQueue();
-  }
-  // 선택 순서를 지키기 위해 한 장씩 순차로 읽음
-  async function addFilesToUpscaleQueue(files) {
-    for (const f of files) {
-      if (!f.type.startsWith('image/')) continue;
-      const img = await new Promise(res => readImageFile(f, res));
-      await addToUpscaleQueue(img, baseName(f.name));
+  // 작업별 일괄 처리 목록 UI. DOM id는 `${task}-queue-*`, 데이터는 state.queues[task]
+  function createImageQueue(task) {
+    const ui = {
+      list: $(`${task}-queue-list`), addZone: $(`${task}-queue-add-zone`), input: $(`${task}-queue-input`),
+      addCurrent: $(`${task}-queue-add-current`), clear: $(`${task}-queue-clear`), info: $(`${task}-queue-info`),
+    };
+    function render() {
+      ui.list.innerHTML = '';
+      state.queues[task].forEach(q => {
+        const item = document.createElement('div');
+        item.className = `extra-img-item queue-item ${q.status}`;
+        item.title = q.name + (q.error ? `\n실패: ${q.error}` : '');
+        const img = document.createElement('img');
+        img.src = q.dataURL;
+        img.alt = q.name;
+        const badge = document.createElement('div');
+        badge.className = 'q-badge';
+        badge.textContent = QUEUE_BADGE[q.status];
+        item.appendChild(img);
+        item.appendChild(badge);
+        if (q.status !== 'running') {
+          const rm = document.createElement('button');
+          rm.className = 'remove-x';
+          rm.title = '제거';
+          rm.textContent = '×';
+          rm.addEventListener('click', () => {
+            state.queues[task] = state.queues[task].filter(x => x !== q);
+            render();
+          });
+          item.appendChild(rm);
+        }
+        ui.list.appendChild(item);
+      });
+      const n = state.queues[task].length;
+      ui.info.textContent = n ? `${n}장 대기` : '';
+      updateRunBtnLabel();
     }
+    async function add(img, name) {
+      const im = new Image();
+      await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = img.dataURL; });
+      state.queues[task].push({
+        data: img.data, mimeType: img.mimeType, dataURL: img.dataURL,
+        width: im.naturalWidth, height: im.naturalHeight,
+        name, status: 'pending', error: '',
+        history: img.history || [],   // 결과를 넘겨받은 이미지면 프롬프트 이력 유지
+      });
+      render();
+    }
+    // 선택 순서를 지키기 위해 한 장씩 순차로 읽음
+    async function addFiles(files) {
+      for (const f of files) {
+        if (!f.type.startsWith('image/')) continue;
+        const img = await new Promise(res => readImageFile(f, res));
+        await add(img, baseName(f.name));
+      }
+    }
+    ui.addZone.addEventListener('click', () => ui.input.click());
+    ui.input.addEventListener('change', e => {
+      addFiles([...e.target.files]);
+      e.target.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(ev => ui.addZone.addEventListener(ev, e => {
+      e.preventDefault(); e.stopPropagation();
+      ui.addZone.classList.add('dragging');
+    }));
+    ['dragleave', 'drop'].forEach(ev => ui.addZone.addEventListener(ev, e => {
+      e.preventDefault(); e.stopPropagation();
+      ui.addZone.classList.remove('dragging');
+    }));
+    ui.addZone.addEventListener('drop', e => {
+      addFiles([...e.dataTransfer.files]);
+    });
+    ui.addCurrent.addEventListener('click', () => {
+      if (!state.currentImage) { setStatus('대상 이미지가 없습니다.', 'error'); return; }
+      add(state.currentImage, `대상${state.queues[task].length + 1}`);
+    });
+    ui.clear.addEventListener('click', () => {
+      // 진행 중인 항목은 남겨 둠 (처리 후 결과 이력으로 이동)
+      state.queues[task] = state.queues[task].filter(q => q.status === 'running');
+      render();
+    });
+    return { render, addFiles };
   }
-  els.upscaleQueueAddZone.addEventListener('click', () => els.upscaleQueueInput.click());
-  els.upscaleQueueInput.addEventListener('change', e => {
-    addFilesToUpscaleQueue([...e.target.files]);
-    e.target.value = '';
-  });
-  ['dragenter', 'dragover'].forEach(ev => els.upscaleQueueAddZone.addEventListener(ev, e => {
-    e.preventDefault(); e.stopPropagation();
-    els.upscaleQueueAddZone.classList.add('dragging');
-  }));
-  ['dragleave', 'drop'].forEach(ev => els.upscaleQueueAddZone.addEventListener(ev, e => {
-    e.preventDefault(); e.stopPropagation();
-    els.upscaleQueueAddZone.classList.remove('dragging');
-  }));
-  els.upscaleQueueAddZone.addEventListener('drop', e => {
-    addFilesToUpscaleQueue([...e.dataTransfer.files]);
-  });
-  els.upscaleQueueAddCurrent.addEventListener('click', () => {
-    if (!state.currentImage) { setStatus('대상 이미지가 없습니다.', 'error'); return; }
-    addToUpscaleQueue(state.currentImage, `대상${state.upscaleQueue.length + 1}`);
-  });
-  els.upscaleQueueClear.addEventListener('click', () => {
-    // 진행 중인 항목은 남겨 둠 (처리 후 결과 이력으로 이동)
-    state.upscaleQueue = state.upscaleQueue.filter(q => q.status === 'running');
-    renderUpscaleQueue();
-  });
+  const imageQueues = { free: createImageQueue('free'), upscale: createImageQueue('upscale') };
   function updateRunBtnLabel() {
-    const n = state.upscaleQueue.length;
-    els.runBtn.textContent = (state.currentTask === 'upscale' && n) ? `실행 (${n}장 일괄)` : '실행';
+    const n = (state.queues[state.currentTask] || []).length;
+    els.runBtn.textContent = n ? `실행 (${n}장 일괄)` : '실행';
   }
 
   // ====== Task tabs & mode switch ======
@@ -2148,7 +2184,7 @@
       `COLOR: the colors of each item.`,
   });
   // 색감 참고 (2026-12-20): 모든 모드 공용. 일반 작업은 업스케일링·요소 삭제에선 쓰지 않음.
-  const COLOR_REF_TASKS = ['restore', 'reshape', 'restyle', 'generate'];
+  const COLOR_REF_TASKS = ['free', 'restore', 'reshape', 'restyle', 'generate'];
   const colorRefApplies = () => isMakerMode() || COLOR_REF_TASKS.includes(state.currentTask);
   colorBank = createRefBank({
     prefix: 'color', dbKey: 'colorRefs', optsKey: 'nb_color_ref', name: '색감', modes: ['general', 'game', 'char', 'dress'],
@@ -3405,9 +3441,10 @@
       if (!gen.prompt.value.trim()) return '이미지 생성: 프롬프트를 입력하세요.';
       return null;
     }
-    const isBatch = t === 'upscale' && state.upscaleQueue.length > 0;
+    const isBatch = !!(state.queues[t] && state.queues[t].length);
     if (!state.currentImage && !isBatch) return '대상 이미지를 먼저 업로드하세요.';
     if (!state.apiKey) return 'API 키를 먼저 입력·저장하세요.';
+    if (t === 'free' && !free.prompt.value.trim()) return '자유프롬프트: 프롬프트를 입력하세요.';
     if (t === 'reshape' && !els.reshapePrompt.value.trim()) return '형태 변형: 지시 문구를 입력하세요.';
     if (t === 'restyle' && !els.restylePrompt.value.trim()) return '스타일 변경: 목표 스타일을 입력하세요.';
     if (t === 'erase') {
@@ -3579,25 +3616,23 @@
     return { ...topped, note: stageNote + topped.note, interpolated: !!topped.note };
   }
 
-  // ====== Upscale batch run ======
+  // ====== Batch run (자유프롬프트·업스케일링 공용) ======
   let stopRequested = false;
   els.stopBtn.addEventListener('click', () => {
     stopRequested = true;
     els.stopBtn.disabled = true;
   });
 
-  async function runUpscaleBatch() {
+  // 목록을 위에서부터 한 장씩 순차 처리. job = { step, run(item, onStage) → { dataURL, b64, mime, interpolated? } }
+  // job은 실행 시점 설정을 고정한 것 — 진행 중에 탭/옵션을 바꿔도 이번 배치에는 영향 없음
+  async function runBatch(task, job) {
+    const label = TASK_LABELS[task];
     running = true;
     stopRequested = false;
     els.runBtn.disabled = true;
     els.stopBtn.disabled = false;
     els.stopBtn.classList.remove('hidden');
-    // 실행 시점 설정을 고정 — 진행 중에 탭/옵션을 바꿔도 이번 배치에는 영향 없음
-    const resTarget = els.upscaleTarget.value;
-    const method = els.upscaleMethod.value;
-    const prompt = method === 'prompt' ? buildPrompt() : '';
-    const step = generalStep(prompt);
-    const items = [...state.upscaleQueue];
+    const items = [...state.queues[task]];
     // 이번 실행의 결과를 묶어 ZIP으로 받을 수 있도록 묶음 ID 부여 (ts는 ZIP 파일명용)
     const batch = { id: 'b' + Date.now(), ts: timestamp() };
     state.lastBatchId = batch.id;
@@ -3606,17 +3641,17 @@
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         if (stopRequested) break;
-        if (!state.upscaleQueue.includes(item)) continue;   // 진행 중 목록에서 제거된 항목
+        if (!state.queues[task].includes(item)) continue;   // 진행 중 목록에서 제거된 항목
         item.status = 'running';
         item.error = '';
-        renderUpscaleQueue();
-        const head = `<span class="spinner"></span>일괄 업스케일 ${i + 1}/${items.length} — ${escapeHtml(item.name)}`;
+        imageQueues[task].render();
+        const head = `<span class="spinner"></span>일괄 ${label} ${i + 1}/${items.length} — ${escapeHtml(item.name)}`;
         setStatus(head, '');
         try {
-          const out = await upscaleOne(item, resTarget, method, prompt, stage => setStatus(`${head} (${stage})`, ''));
+          const out = await job.run(item, stage => setStatus(`${head} (${stage})`, ''));
           if (out.interpolated) topped++;
-          addResult({ dataURL: out.dataURL, mimeType: out.mime, b64: out.b64, taskKey: 'upscale', srcName: item.name, batchId: batch.id, batchTs: batch.ts, history: withHistory(item, step) });
-          state.upscaleQueue = state.upscaleQueue.filter(q => q !== item);
+          addResult({ dataURL: out.dataURL, mimeType: out.mime, b64: out.b64, taskKey: task, srcName: item.name, batchId: batch.id, batchTs: batch.ts, history: withHistory(item, job.step) });
+          state.queues[task] = state.queues[task].filter(q => q !== item);
           ok++;
         } catch (e) {
           console.error(e);
@@ -3624,10 +3659,10 @@
           item.error = e.message || String(e);
           failed++;
         }
-        renderUpscaleQueue();
+        imageQueues[task].render();
       }
-      const left = state.upscaleQueue.filter(q => q.status === 'pending').length;
-      const summary = `일괄 업스케일 완료: 성공 ${ok}` +
+      const left = state.queues[task].filter(q => q.status === 'pending').length;
+      const summary = `일괄 ${label} 완료: 성공 ${ok}` +
         (failed ? ` · 실패 ${failed} (목록에 남음, 썸네일에 마우스를 올리면 사유 표시)` : '') +
         (stopRequested && left ? ` · 중지됨, ${left}장 대기` : '') +
         (topped ? ` · ${topped}장은 API 출력이 타겟 미달이라 로컬 보간 확대` : '');
@@ -3639,11 +3674,69 @@
     }
   }
 
+  // 업스케일 실행 내용 (단일·일괄 공용)
+  function upscaleJob() {
+    const resTarget = els.upscaleTarget.value;
+    const method = els.upscaleMethod.value;
+    const prompt = method === 'prompt' ? buildPrompt() : '';
+    return { step: generalStep(prompt), run: (img, onStage) => upscaleOne(img, resTarget, method, prompt, onStage) };
+  }
+
+  // ====== 자유프롬프트 (generateContent, 2026-12-23) ======
+  // 사용자가 쓴 프롬프트를 그대로 보냄(제약 문구 없음). 일괄 처리 시 모든 이미지에 같은 프롬프트·옵션 적용.
+  const FREE_OPTS_KEY = 'nb_free_opts';
+  const free = { prompt: $('free-prompt'), ar: $('free-ar'), size: $('free-size') };
+  GAME_AR.forEach(([name]) => {
+    const o = document.createElement('option');
+    o.value = o.textContent = name;
+    free.ar.appendChild(o);
+  });
+  try {
+    const o = JSON.parse(localStorage.getItem(FREE_OPTS_KEY) || '{}');
+    ['ar', 'size'].forEach(k => {
+      if (o[k] && [...free[k].options].some(op => op.value === o[k])) free[k].value = o[k];
+    });
+  } catch {}
+  ['ar', 'size'].forEach(k => free[k].addEventListener('change', () => {
+    try { localStorage.setItem(FREE_OPTS_KEY, JSON.stringify({ ar: free.ar.value, size: free.size.value })); } catch {}
+  }));
+
+  // 자유프롬프트 실행 내용 (단일·일괄 공용)
+  function freeJob() {
+    const user = free.prompt.value.trim();
+    const ar = free.ar.value, size = free.size.value;
+    const ct = colorBank.send();
+    const colorRef = ct.images.length || ct.text ? { images: ct.images.length, text: ct.text } : null;
+    const prompt = colorRef ? `${user}\n\n${colorRefPrompt(colorRef, 'edit')}` : user;
+    const refParts = ct.images.flatMap((c, i) => [
+      { text: `COLOR REFERENCE ${i + 1} — colors and color grading only (do not copy its content or style):` },
+      { inlineData: { mimeType: c.mimeType, data: c.data } },
+    ]);
+    const step = makeStep('free', user, `비율 ${optText(free.ar)} · ${size}` + (colorRef ? colorRefSummary(colorRef) : ''), prompt);
+    return {
+      step,
+      run: img => requestImage({
+        contents: [{ parts: [
+          ...(refParts.length ? [{ text: 'TARGET IMAGE — the image to modify:' }] : []),
+          { inlineData: { mimeType: img.mimeType, data: img.data } },
+          ...refParts,
+          { text: prompt },
+        ] }],
+        generationConfig: { imageConfig: {
+          imageSize: size,
+          aspectRatio: ar === 'auto' ? nearestAspectRatio(img.width, img.height, GAME_AR) : ar,
+        } },
+      }),
+    };
+  }
+  const BATCH_JOBS = { free: freeJob, upscale: upscaleJob };
+
   async function runTask() {
     if (running) return;
     const err = validateTask();
     if (err) { setStatus(err, 'error'); return; }
-    if (state.currentTask === 'upscale' && state.upscaleQueue.length) return runUpscaleBatch();
+    const task = state.currentTask;
+    if (BATCH_JOBS[task] && state.queues[task].length) return runBatch(task, BATCH_JOBS[task]());
     if (state.currentTask === 'game') return runGame();
     if (state.currentTask === 'generate') return runGenerate();
 
@@ -3652,15 +3745,13 @@
     setStatus('<span class="spinner"></span>모델 호출 중...', '');
 
     try {
-      // 업스케일 단일 실행: 일괄 처리와 같은 경로(전용 업스케일 / 프롬프트 방식)
-      if (state.currentTask === 'upscale') {
-        const method = els.upscaleMethod.value;
-        const upPrompt = method === 'prompt' ? buildPrompt() : '';
-        const step = generalStep(upPrompt);
-        const out = await upscaleOne(state.currentImage, els.upscaleTarget.value, method, upPrompt,
-          stage => setStatus(`<span class="spinner"></span>모델 호출 중... (${stage})`, ''));
-        addResult({ dataURL: out.dataURL, mimeType: out.mime, b64: out.b64, taskKey: 'upscale', history: withHistory(state.currentImage, step) });
-        setStatus('완료' + out.note, 'success');
+      // 자유프롬프트·업스케일 단일 실행: 일괄 처리와 같은 경로
+      if (BATCH_JOBS[task]) {
+        const src = state.currentImage;
+        const job = BATCH_JOBS[task]();
+        const out = await job.run(src, stage => setStatus(`<span class="spinner"></span>모델 호출 중... (${stage})`, ''));
+        addResult({ dataURL: out.dataURL, mimeType: out.mime, b64: out.b64, taskKey: task, history: withHistory(src, job.step) });
+        setStatus('완료' + (out.note || ''), 'success');
         return;
       }
 
@@ -3980,7 +4071,7 @@
     const files = items.map(r => {
       // 같은 원본을 두 번 넣은 경우 등 이름 충돌 시 _2, _3… 부여
       let name = resultFileName(r);
-      for (let k = 2; used.has(name); k++) name = resultFileName(r).replace(/\.png$/, `_${k}.png`);
+      for (let k = 2; used.has(name); k++) name = resultFileName(r).replace(/(\.\w+)$/, `_${k}$1`);
       used.add(name);
       return { name, bytes: b64ToBytes(r.b64) };
     });
